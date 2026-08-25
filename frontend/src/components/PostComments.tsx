@@ -3,7 +3,7 @@ import { useQuery, useMutation, useQueryClient } from 'react-query'
 import { api } from '../services/api'
 import { useAuth } from '../contexts/AuthContext'
 import { Send } from 'lucide-react'
-import { getImageUrl } from '../utils/imageUtils'
+import Avatar from './Avatar'
 
 interface Comment {
   id: string
@@ -111,11 +111,7 @@ const PostComments: React.FC<PostCommentsProps> = ({ postId, isOpen, onClose }) 
           ) : (
             comments.map((comment) => (
               <div key={comment.id} className="flex items-start space-x-3">
-                <img
-                  src={getImageUrl(comment.user.avatar || '/default-avatar.png')}
-                  alt={comment.user.name}
-                  className="w-8 h-8 rounded-full object-cover flex-shrink-0"
-                />
+                <Avatar name={comment.user.name} src={comment.user.avatar} size={32} />
                 <div className="flex-1">
                   <div className="bg-gray-100 rounded-lg p-3">
                     <div className="flex items-center space-x-2 mb-1">
@@ -137,11 +133,7 @@ const PostComments: React.FC<PostCommentsProps> = ({ postId, isOpen, onClose }) 
         {/* Formulário de novo comentário */}
         <div className="p-6 border-t border-gray-200 flex-shrink-0">
           <form onSubmit={handleSubmit} className="flex items-center space-x-2">
-            <img
-              src={getImageUrl(user?.avatar || '/default-avatar.png')}
-              alt={user?.name}
-              className="w-8 h-8 rounded-full object-cover flex-shrink-0"
-            />
+            <Avatar name={user?.name} src={user?.avatar} size={32} />
             <div className="flex-1 flex items-center space-x-2">
               <input
                 type="text"

@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from 'react-query'
 import { api } from '../services/api'
-import { Search, Users, TrendingUp, MessageCircle } from 'lucide-react'
+import { Search, MessageCircle } from 'lucide-react'
 import { useSearchParams, Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import ConfirmDialog from '../components/ConfirmDialog'
-import PostImageGallery from '../components/PostImageGallery'
+import PostMedia from '../components/PostMedia'
 import PostComments from '../components/PostComments'
 import toast from 'react-hot-toast'
 import useIsMobile from '../hooks/useIsMobile'
+import Avatar from '../components/Avatar'
+import type { MediaItem } from '../components/MediaAttachment'
 
 interface User {
   id: string
@@ -21,10 +23,11 @@ interface User {
   isFollowing: boolean
 }
 
-interface TrendingPost {
+interface ExplorePost {
   id: string
   content: string
   images?: string[]
+  media?: MediaItem[]
   author: {
     name: string
     username: string
@@ -35,110 +38,107 @@ interface TrendingPost {
   createdAt: string
 }
 
+const TABS = [
+  { key: 'posts', label: 'Posts' },
+  { key: 'users', label: 'Usuários' },
+  { key: 'photos', label: 'Fotos' },
+  { key: 'videos', label: 'Vídeos' }
+] as const
+
+type Tab = (typeof TABS)[number]['key']
+
+const isTab = (value: string | null): value is Tab =>
+  TABS.some((tab) => tab.key === value)
+
 const Explore = () => {
   const { user: currentUser } = useAuth()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [searchParams, setSearchParams] = useSearchParams()
-  const initial = searchParams.get('q') || ''
-  const tabFromUrl = searchParams.get('tab') as 'users' | 'recent' | null
-  const [searchTerm, setSearchTerm] = useState(initial)
-  const [activeTab, setActiveTab] = useState<'users' | 'recent'>(tabFromUrl || 'recent')
+  const [searchTerm, setSearchTerm] = useState(searchParams.get('q') || '')
+  const [activeTab, setActiveTab] = useState<Tab>(
+    isTab(searchParams.get('tab')) ? (searchParams.get('tab') as Tab) : 'posts'
+  )
   const [confirmUser, setConfirmUser] = useState<User | null>(null)
   const [commentsPostId, setCommentsPostId] = useState<string | null>(null)
   const isMobile = useIsMobile()
 
-  useEffect(() => {
-    const q = searchParams.get('q') || ''
-    const tab = searchParams.get('tab') as 'users' | 'recent' | null
-    setSearchTerm(q)
-    if (tab) {
-      setActiveTab(tab)
-    }
-  }, [searchParams])
-
+  // Mantém a URL em sincronia com busca e aba, para o estado sobreviver a um
+  // reload e a página ser linkável.
   useEffect(() => {
     const q = searchTerm.trim()
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev)
-      if (q) next.set('q', q); else next.delete('q')
-      return next
-    })
-  }, [searchTerm, setSearchParams])
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        if (q) next.set('q', q); else next.delete('q')
+        next.set('tab', activeTab)
+        return next
+      },
+      { replace: true }
+    )
+  }, [searchTerm, activeTab, setSearchParams])
 
-  const normalized = (searchTerm.startsWith('@') ? searchTerm.slice(1) : searchTerm)
+  const query = (searchTerm.startsWith('@') ? searchTerm.slice(1) : searchTerm).trim()
+  const hasQuery = query.length >= 2
 
+  const media =
+    activeTab === 'photos' ? 'photos' : activeTab === 'videos' ? 'videos' : undefined
+
+  const { data: posts, isLoading: postsLoading } = useQuery<ExplorePost[]>(
+    ['explore-posts', activeTab, hasQuery ? query : ''],
+    async () => {
+      const response = await api.get('/posts/recent', {
+        params: { ...(media ? { media } : {}), ...(hasQuery ? { q: query } : {}) }
+      })
+      return response.data.posts
+    },
+    { enabled: activeTab !== 'users' }
+  )
+
+  // Sem busca mostramos sugestões; com busca, o resultado da pesquisa.
   const { data: users, isLoading: usersLoading, refetch: refetchUsers } = useQuery<User[]>(
-    ['users', normalized],
+    ['explore-users', hasQuery ? query : ''],
     async () => {
-      const response = await api.get(`/users/search?q=${encodeURIComponent(normalized)}`)
+      const response = hasQuery
+        ? await api.get(`/users/search?q=${encodeURIComponent(query)}`)
+        : await api.get('/users/suggested')
       return response.data
     },
-    {
-      enabled: normalized.length > 0
-    }
-  )
-
-  const { data: recentPosts, isLoading: postsLoading } = useQuery<TrendingPost[]>(
-    'recent-posts',
-    async () => {
-      const response = await api.get('/posts/recent')
-      return response.data
-    }
-  )
-
-  // Buscar usuários sugeridos quando não há termo de busca
-  const { data: suggestedUsers, isLoading: suggestedUsersLoading } = useQuery<User[]>(
-    'suggested-users',
-    async () => {
-      const response = await api.get('/users/suggested')
-      return response.data.slice(0, 10) // Limitar a 10 usuários sugeridos
-    },
-    {
-      enabled: normalized.length === 0 && activeTab === 'users'
-    }
+    { enabled: activeTab === 'users' }
   )
 
   const handleFollow = async (user: User) => {
+    if (user.isFollowing) {
+      setConfirmUser(user)
+      return
+    }
+
     try {
-      if (user.isFollowing) {
-        setConfirmUser(user)
-        return
-      } else {
-        await api.post(`/users/${user.username}/follow`)
-        toast.success(`Agora você está seguindo ${user.name}`)
-      }
+      await api.post(`/users/${user.username}/follow`)
+      toast.success(`Agora você está seguindo ${user.name}`)
       await refetchUsers()
     } catch (error: any) {
-      const message = error.response?.data?.message || 'Erro ao seguir usuário'
-      toast.error(message)
-      console.error('Error following user:', error)
+      toast.error(error.response?.data?.message || 'Erro ao seguir usuário')
     }
   }
 
   const confirmUnfollow = async () => {
     if (!confirmUser) return
+
     try {
       await api.delete(`/users/${confirmUser.username}/follow`)
       toast.success(`Você parou de seguir ${confirmUser.name}`)
       setConfirmUser(null)
       await refetchUsers()
     } catch (error: any) {
-      const message = error.response?.data?.message || 'Erro ao deixar de seguir usuário'
-      toast.error(message)
-      console.error('Error unfollowing user:', error)
+      toast.error(error.response?.data?.message || 'Erro ao deixar de seguir usuário')
     }
   }
 
   const handleMessage = async (user: User) => {
     try {
-      await api.post('/conversations', {
-        userId: user.id
-      })
-      
-      // Invalidar cache de conversas para forçar reload
+      await api.post('/conversations', { userId: user.id })
       queryClient.invalidateQueries('conversations')
-      
       toast.success(`Conversa iniciada com ${user.name}`)
       navigate('/messages')
     } catch (error: any) {
@@ -148,285 +148,160 @@ const Explore = () => {
 
   const formatDate = (dateString: string) => {
     const date = new Date(dateString)
-    const now = new Date()
-    const diffInHours = Math.floor((now.getTime() - date.getTime()) / (1000 * 60 * 60))
-    
+    const diffInHours = Math.floor((Date.now() - date.getTime()) / (1000 * 60 * 60))
+
     if (diffInHours < 1) return 'Agora mesmo'
     if (diffInHours < 24) return `${diffInHours}h atrás`
-    
+
     const diffInDays = Math.floor(diffInHours / 24)
     if (diffInDays < 7) return `${diffInDays}d atrás`
-    
+
     return date.toLocaleDateString('pt-BR')
   }
 
-  return (
-    <div className={`${isMobile ? '' : 'max-w-4xl'} mx-auto`}>
-      {/* Header */}
-      <div className={`${isMobile ? 'bg-white rounded-lg border border-gray-200 p-4' : 'card'} mb-6`}>
-        <h1 className="text-2xl font-bold text-gray-900 mb-4">Explorar</h1>
-        
-        {/* Barra de pesquisa */}
-        <div className="relative mb-6">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
-          <input
-            type="text"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Pesquisar usuários..."
-            className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-          />
-        </div>
+  const isLoading = activeTab === 'users' ? usersLoading : postsLoading
+  const results = activeTab === 'users' ? users : posts
 
-        {/* Tabs */}
-        <div className="flex space-x-1 bg-gray-100 rounded-lg p-1">
-          <button
-            onClick={() => setActiveTab('recent')}
-            className={`flex-1 flex items-center justify-center space-x-2 py-2 px-4 rounded-md transition-colors ${
-              activeTab === 'recent'
-                ? 'bg-white text-primary-600 shadow-sm'
-                : 'text-gray-600 hover:text-gray-900'
-            }`}
-          >
-            <TrendingUp className="w-4 h-4" />
-            <span>Recentes</span>
-          </button>
-          <button
-            onClick={() => setActiveTab('users')}
-            className={`flex-1 flex items-center justify-center space-x-2 py-2 px-4 rounded-md transition-colors ${
-              activeTab === 'users'
-                ? 'bg-white text-primary-600 shadow-sm'
-                : 'text-gray-600 hover:text-gray-900'
-            }`}
-          >
-            <Users className="w-4 h-4" />
-            <span>Usuários</span>
-          </button>
-        </div>
+  const emptyMessage = () => {
+    // O upload só aceita `image/*`, então esta aba fica sempre vazia até
+    // existir suporte a vídeo (ver backend/src/middleware/upload.js).
+    if (activeTab === 'videos') {
+      return 'O Lumio ainda não aceita vídeos nos posts — por enquanto, só imagens.'
+    }
+    if (hasQuery) return `Nada encontrado para "${query}".`
+    if (activeTab === 'photos') return 'Nenhum post com foto ainda.'
+    if (activeTab === 'users') return 'Nenhum usuário para mostrar.'
+    return 'Nenhum post ainda.'
+  }
+
+  return (
+    <div
+      className={`${isMobile ? '' : 'max-w-2xl border-x border-gray-200'} mx-auto -mt-4 -mb-6 min-h-screen bg-white`}
+    >
+      {/* Busca */}
+      <div className="relative p-3 border-b border-gray-200">
+        <Search className="absolute left-7 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4 pointer-events-none" />
+        <input
+          type="text"
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          placeholder="Pesquisar no Lumio"
+          className="w-full pl-11 pr-4 py-3 text-sm bg-gray-50 border border-gray-200 rounded-xl placeholder:text-gray-400 focus:outline-none focus:bg-white focus:border-gray-400"
+        />
       </div>
 
-      {/* Conteúdo */}
-      {activeTab === 'recent' && (
-        <div className={`${isMobile ? 'bg-white rounded-lg border border-gray-200 p-4' : 'card'}`}>
-          <h2 className="text-xl font-semibold text-gray-900 mb-6">Posts Recentes</h2>
-          
-          {postsLoading ? (
-            <div className="space-y-6">
-              {[...Array(3)].map((_, i) => (
-                <div key={i} className="animate-pulse">
-                  <div className="flex items-center space-x-3 mb-4">
-                    <div className="w-10 h-10 bg-gray-300 rounded-full"></div>
-                    <div className="flex-1">
-                      <div className="h-4 bg-gray-300 rounded w-24 mb-2"></div>
-                      <div className="h-3 bg-gray-300 rounded w-16"></div>
-                    </div>
-                  </div>
-                  <div className="space-y-2">
-                    <div className="h-4 bg-gray-300 rounded"></div>
-                    <div className="h-4 bg-gray-300 rounded w-3/4"></div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : recentPosts && recentPosts.length > 0 ? (
-            <div className="space-y-6">
-              {recentPosts.map((post) => (
-                <div key={post.id} className="border-b border-gray-200 pb-6 last:border-b-0">
-                  <Link to={`/profile/${post.author.username}`} className="flex items-center space-x-3 mb-4 hover:opacity-90">
-                    <img
-                      src={post.author.avatar || '/default-avatar.png'}
-                      alt={post.author.name}
-                      className="w-10 h-10 rounded-full object-cover"
-                    />
-                    <div>
-                      <p className="font-medium text-gray-900">{post.author.name}</p>
-                      <p className="text-sm text-gray-500">
-                        @{post.author.username} • {formatDate(post.createdAt)}
-                      </p>
-                    </div>
-                  </Link>
-                  
-                  <div className="mb-4">
-                    <p className="text-gray-900 mb-3">{post.content}</p>
-                    <PostImageGallery images={post.images || []} />
-                  </div>
-                  
-                  <div className="flex items-center space-x-4 text-sm text-gray-500">
-                    <span>{post.likesCount} curtidas</span>
-                    <button 
-                      onClick={() => setCommentsPostId(post.id)}
-                      className="hover:text-blue-500 transition-colors"
-                    >
-                      {post.commentsCount} comentários
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="text-center py-8">
-              <TrendingUp className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-              <h3 className="text-lg font-medium text-gray-900 mb-2">
-                Nenhum post recente
-              </h3>
-              <p className="text-gray-500">
-                Os posts mais recentes aparecerão aqui
-              </p>
-            </div>
-          )}
-        </div>
-      )}
+      {/* Abas */}
+      <div className="sticky top-20 z-20 flex bg-white/90 backdrop-blur border-b border-gray-200">
+        {TABS.map((tab) => (
+          <button
+            key={tab.key}
+            onClick={() => setActiveTab(tab.key)}
+            className={`relative flex-1 py-4 text-body-sm hover:bg-gray-50 ${
+              activeTab === tab.key ? 'text-gray-900 font-semibold' : 'text-gray-500'
+            }`}
+          >
+            {tab.label}
+            {activeTab === tab.key && (
+              <span className="absolute bottom-0 left-1/2 -translate-x-1/2 h-1 w-14 rounded-full bg-primary-600" />
+            )}
+          </button>
+        ))}
+      </div>
 
-      {activeTab === 'users' && (
-        <div className={`${isMobile ? 'bg-white rounded-lg border border-gray-200 p-4' : 'card'}`}>
-          <h2 className="text-xl font-semibold text-gray-900 mb-6">Usuários</h2>
-          
-          {normalized.length === 0 ? (
-            suggestedUsersLoading ? (
-              <div className="space-y-4">
-                {[...Array(5)].map((_, i) => (
-                  <div key={i} className="flex items-center space-x-4 animate-pulse">
-                    <div className="w-12 h-12 bg-gray-300 rounded-full"></div>
-                    <div className="flex-1">
-                      <div className="h-4 bg-gray-300 rounded w-32 mb-2"></div>
-                      <div className="h-3 bg-gray-300 rounded w-24"></div>
-                    </div>
-                    <div className="w-20 h-8 bg-gray-300 rounded"></div>
-                  </div>
-                ))}
+      {isLoading ? (
+        <div className="divide-y divide-gray-200">
+          {[...Array(3)].map((_, i) => (
+            <div key={i} className="px-4 py-4 animate-pulse">
+              <div className="flex items-center space-x-3 mb-3">
+                <div className="w-10 h-10 bg-gray-200 rounded-full" />
+                <div className="flex-1">
+                  <div className="h-4 bg-gray-200 rounded w-32 mb-2" />
+                  <div className="h-3 bg-gray-200 rounded w-20" />
+                </div>
               </div>
-            ) : suggestedUsers && suggestedUsers.length > 0 ? (
-              <div>
-                <div className="mb-4">
-                  <h3 className="text-lg font-medium text-gray-900 mb-2">Usuários Sugeridos</h3>
-                  <p className="text-sm text-gray-500">Descubra pessoas para seguir</p>
-                </div>
-                <div className="space-y-4">
-                  {suggestedUsers.map((user) => (
-                    <div key={user.id} className="flex items-center justify-between p-4 border border-gray-200 rounded-lg">
-                      <Link to={`/profile/${user.username}`} className="flex items-center space-x-4 hover:opacity-90">
-                        <img
-                          src={user.avatar || '/default-avatar.png'}
-                          alt={user.name}
-                          className="w-12 h-12 rounded-full object-cover"
-                        />
-                        <div>
-                          <h3 className="font-medium text-gray-900">{user.name}</h3>
-                          <p className="text-sm text-gray-500">@{user.username}</p>
-                          {user.bio && (
-                            <p className="text-sm text-gray-600 mt-1">{user.bio}</p>
-                          )}
-                          <div className="flex items-center space-x-4 text-xs text-gray-500 mt-1">
-                            <span>{user.followersCount} seguidores</span>
-                            <span>{user.postsCount} posts</span>
-                          </div>
-                        </div>
-                      </Link>
-                      
-                      {currentUser && currentUser.username !== user.username && (
-                        <div className="flex items-center space-x-2">
-                          <button
-                            onClick={() => handleFollow(user)}
-                            className={`px-4 py-2 rounded-lg font-medium transition-colors ${
-                              user.isFollowing
-                                ? 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-                                : 'bg-primary-600 text-white hover:bg-primary-700'
-                            }`}
-                          >
-                            {user.isFollowing ? 'Seguindo' : 'Seguir'}
-                          </button>
-                          <button
-                            onClick={() => handleMessage(user)}
-                            className="px-3 py-2 rounded-lg font-medium bg-green-600 text-white hover:bg-green-700 transition-colors"
-                          >
-                            <MessageCircle className="w-4 h-4" />
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-                <div className="mt-6 text-center">
-                  <p className="text-sm text-gray-500">
-                    Digite um nome ou username para encontrar usuários específicos
+              <div className="h-4 bg-gray-200 rounded w-3/4" />
+            </div>
+          ))}
+        </div>
+      ) : !results || results.length === 0 ? (
+        <div className="px-6 py-16 text-center">
+          <p className="text-body-sm text-gray-500">{emptyMessage()}</p>
+        </div>
+      ) : activeTab === 'users' ? (
+        <div className="divide-y divide-gray-200">
+          {users?.map((user) => (
+            <div
+              key={user.id}
+              className="px-4 py-4 flex items-center justify-between gap-4 hover:bg-gray-50"
+            >
+              <Link to={`/profile/${user.username}`} className="flex items-center space-x-3 min-w-0">
+                <Avatar name={user.name} src={user.avatar} size={48} />
+                <div className="min-w-0">
+                  <p className="text-heading-xs text-gray-900 truncate">{user.name}</p>
+                  <p className="text-body-sm text-gray-500 truncate">@{user.username}</p>
+                  {user.bio && <p className="text-body-sm text-gray-600 truncate">{user.bio}</p>}
+                  <p className="text-caption">
+                    {user.followersCount} seguidores • {user.postsCount} posts
                   </p>
                 </div>
-              </div>
-            ) : (
-              <div className="text-center py-8">
-                <Users className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-                <h3 className="text-lg font-medium text-gray-900 mb-2">
-                  Pesquise usuários
-                </h3>
-                <p className="text-gray-500">
-                  Digite um nome ou username para encontrar usuários
+              </Link>
+
+              {currentUser && currentUser.username !== user.username && (
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    onClick={() => handleFollow(user)}
+                    className={`px-4 py-2 rounded-xl text-body-sm font-medium ${
+                      user.isFollowing
+                        ? 'bg-gray-100 text-gray-900 hover:bg-gray-200'
+                        : 'bg-primary-600 text-white hover:bg-primary-700'
+                    }`}
+                  >
+                    {user.isFollowing ? 'Seguindo' : 'Seguir'}
+                  </button>
+                  <button
+                    onClick={() => handleMessage(user)}
+                    title={`Conversar com ${user.name}`}
+                    className="p-2 rounded-xl text-gray-500 hover:text-gray-900 hover:bg-gray-100"
+                  >
+                    <MessageCircle className="w-5 h-5" />
+                  </button>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="divide-y divide-gray-200">
+          {posts?.map((post) => (
+            <article key={post.id} className="px-4 py-4 hover:bg-gray-50">
+              <Link
+                to={`/profile/${post.author.username}`}
+                className="flex items-center space-x-3 mb-3"
+              >
+                <Avatar name={post.author.name} src={post.author.avatar} size={40} />
+                <div className="min-w-0">
+                  <p className="text-heading-xs text-gray-900 truncate">{post.author.name}</p>
+                  <p className="text-caption">
+                    @{post.author.username} • {formatDate(post.createdAt)}
+                  </p>
+                </div>
+              </Link>
+
+              <div className="mb-3">
+                <p className="text-body-md text-gray-900 whitespace-pre-wrap leading-relaxed">
+                  {post.content}
                 </p>
+                <PostMedia media={post.media} images={post.images} />
               </div>
-            )
-          ) : usersLoading ? (
-            <div className="space-y-4">
-              {[...Array(5)].map((_, i) => (
-                <div key={i} className="flex items-center space-x-4 animate-pulse">
-                  <div className="w-12 h-12 bg-gray-300 rounded-full"></div>
-                  <div className="flex-1">
-                    <div className="h-4 bg-gray-300 rounded w-32 mb-2"></div>
-                    <div className="h-3 bg-gray-300 rounded w-24"></div>
-                  </div>
-                  <div className="w-20 h-8 bg-gray-300 rounded"></div>
-                </div>
-              ))}
-            </div>
-          ) : users && users.length > 0 ? (
-            <div className="space-y-4">
-              {users.map((user) => (
-                <div key={user.id} className="flex items-center justify-between p-4 border border-gray-200 rounded-lg">
-                  <Link to={`/profile/${user.username}`} className="flex items-center space-x-4 hover:opacity-90">
-                    <img
-                      src={user.avatar || '/default-avatar.png'}
-                      alt={user.name}
-                      className="w-12 h-12 rounded-full object-cover"
-                    />
-                    <div>
-                      <h3 className="font-medium text-gray-900">{user.name}</h3>
-                      <p className="text-sm text-gray-500">@{user.username}</p>
-                      {user.bio && (
-                        <p className="text-sm text-gray-600 mt-1">{user.bio}</p>
-                      )}
-                      <div className="flex items-center space-x-4 text-xs text-gray-500 mt-1">
-                        <span>{user.followersCount} seguidores</span>
-                        <span>{user.postsCount} posts</span>
-                      </div>
-                    </div>
-                  </Link>
-                  
-                  {currentUser && currentUser.username !== user.username && (
-                    <div className="flex items-center space-x-2">
-                      <button
-                        onClick={() => handleFollow(user)}
-                        className={`px-4 py-2 rounded-lg font-medium transition-colors ${
-                          user.isFollowing
-                            ? 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-                            : 'bg-primary-600 text-white hover:bg-primary-700'
-                        }`}
-                      >
-                        {user.isFollowing ? 'Seguindo' : 'Seguir'}
-                      </button>
-                      <button
-                        onClick={() => handleMessage(user)}
-                        className="px-3 py-2 rounded-lg font-medium bg-green-600 text-white hover:bg-green-700 transition-colors"
-                      >
-                        <MessageCircle className="w-4 h-4" />
-                      </button>
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="text-center py-8">
-              <p className="text-gray-500">Nenhum usuário encontrado.</p>
-            </div>
-          )}
+
+              <div className="flex items-center space-x-6 pt-1 text-body-sm text-gray-500">
+                <span>{post.likesCount} curtidas</span>
+                <button onClick={() => setCommentsPostId(post.id)} className="hover:text-gray-900">
+                  {post.commentsCount} comentários
+                </button>
+              </div>
+            </article>
+          ))}
         </div>
       )}
 

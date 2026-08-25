@@ -3,6 +3,7 @@ import { Bell, Heart, UserPlus, MessageCircle, X } from 'lucide-react'
 import { useQuery, useQueryClient } from 'react-query'
 import { api } from '../services/api'
 import { Link } from 'react-router-dom'
+import Avatar from './Avatar'
 
 interface Notification {
   id: string
@@ -129,11 +130,11 @@ const NotificationBell: React.FC<NotificationBellProps> = ({ className = '' }) =
       {/* Botão do sino */}
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="relative p-2 text-gray-600 hover:text-gray-900 transition-colors"
+        className="relative p-2 text-gray-500 hover:text-gray-900 rounded-lg"
       >
-        <Bell className="w-6 h-6" />
+        <Bell className="w-5 h-5" />
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full h-5 w-5 flex items-center justify-center">
+          <span className="absolute top-0.5 right-0.5 bg-red-500 text-white text-[10px] font-medium rounded-full h-4 min-w-4 px-1 flex items-center justify-center">
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
         )}
@@ -180,11 +181,7 @@ const NotificationBell: React.FC<NotificationBellProps> = ({ className = '' }) =
                       className="flex-shrink-0"
                       onClick={() => setIsOpen(false)}
                     >
-                      <img
-                        src={notification.sender.avatar || '/default-avatar.png'}
-                        alt={notification.sender.name}
-                        className="w-10 h-10 rounded-full object-cover"
-                      />
+                      <Avatar name={notification.sender.name} src={notification.sender.avatar} size={40} />
                     </Link>
 
                     {/* Conteúdo */}

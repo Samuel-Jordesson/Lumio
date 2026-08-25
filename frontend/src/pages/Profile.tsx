@@ -1,14 +1,15 @@
 import { useParams, useNavigate } from 'react-router-dom'
-import { useQuery, useQueryClient } from 'react-query'
+import { useQuery, useInfiniteQuery, useQueryClient } from 'react-query'
 import { useAuth } from '../contexts/AuthContext'
 import { api } from '../services/api'
-import { Edit, Users, Calendar, MessageCircle } from 'lucide-react'
+import { Edit, Calendar, MessageCircle } from 'lucide-react'
 import { useState } from 'react'
 import EditProfileModal from '../components/EditProfileModal'
 import ProfilePostCard from '../components/ProfilePostCard'
 import toast from 'react-hot-toast'
 import ConfirmDialog from '../components/ConfirmDialog'
 import useIsMobile from '../hooks/useIsMobile'
+import Avatar from '../components/Avatar'
 
 interface UserProfile {
   id: string
@@ -16,6 +17,7 @@ interface UserProfile {
   username: string
   email: string
   avatar?: string
+  coverImage?: string | null
   bio?: string
   followersCount: number
   followingCount: number
@@ -32,6 +34,12 @@ interface Post {
   commentsCount: number
   isLiked: boolean
   createdAt: string
+}
+
+interface PostPage {
+  posts: Post[]
+  hasMore: boolean
+  nextCursor: string | null
 }
 
 const Profile = () => {
@@ -52,13 +60,27 @@ const Profile = () => {
     }
   )
 
-  const { data: posts, isLoading: postsLoading, refetch: refetchPosts } = useQuery<Post[]>(
+  const {
+    data: postsData,
+    isLoading: postsLoading,
+    refetch: refetchPosts,
+    fetchNextPage: fetchMorePosts,
+    hasNextPage: hasMorePosts,
+    isFetchingNextPage: isFetchingMorePosts
+  } = useInfiniteQuery<PostPage>(
     ['posts', username],
-    async () => {
-      const response = await api.get(`/users/${username}/posts`)
+    async ({ pageParam }) => {
+      const response = await api.get(`/users/${username}/posts`, {
+        params: pageParam ? { cursor: pageParam } : undefined
+      })
       return response.data
+    },
+    {
+      getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined
     }
   )
+
+  const posts = postsData?.pages.flatMap((page) => page.posts)
 
   const doFollowToggle = async () => {
     if (!profile || !currentUser) return
@@ -147,98 +169,100 @@ const Profile = () => {
 
   const isOwnProfile = !!currentUser && profile.id === currentUser.id
 
+  const stats = [
+    { value: profile.postsCount, label: 'posts' },
+    { value: profile.followersCount, label: 'seguidores' },
+    { value: profile.followingCount, label: 'seguindo' }
+  ]
+
   return (
-    <div className={`${isMobile ? '' : 'max-w-4xl'} mx-auto`}>
-      {/* Header do perfil */}
-      <div className={`${isMobile ? 'bg-white rounded-lg border border-gray-200 p-4' : 'card'} mb-6`}>
-        <div className={`flex items-start ${isMobile ? 'flex-col text-center space-y-4' : 'space-x-6'}`}>
-          <img
-            src={profile.avatar || '/default-avatar.png'}
-            alt={profile.name}
-            className={`${isMobile ? 'w-24 h-24 mx-auto' : 'w-20 h-20'} rounded-full object-cover hover:scale-110 transition-transform duration-300`}
-          />
-          
-          <div className="flex-1">
-            <div className={`flex items-center mb-4 ${isMobile ? 'flex-col space-y-2 space-x-0' : 'space-x-4'}`}>
-              <div className={`${isMobile ? 'text-center' : ''}`}>
-                <h1 className="text-2xl font-bold text-gray-900">{profile.name}</h1>
-                <span className="text-gray-500">@{profile.username}</span>
-              </div>
-              
-              {isOwnProfile ? (
-                <button className={`${isMobile ? 'w-full' : ''} btn-secondary`} onClick={() => setShowEdit(true)}>
-                  <Edit className="w-4 h-4 mr-2" />
-                  Editar perfil
-                </button>
-              ) : currentUser ? (
-                <div className={`flex items-center ${isMobile ? 'flex-col space-y-2 space-x-0 w-full' : 'space-x-2'}`}>
-                  <button
-                    onClick={handleFollow}
-                    disabled={isTogglingFollow}
-                    className={`${isMobile ? 'w-full' : ''} px-4 py-2 rounded-lg font-medium transition-all duration-300 disabled:opacity-50 hover:scale-105 ${
-                      profile.isFollowing
-                        ? 'bg-gray-200 text-gray-800 hover:bg-gray-300'
-                        : 'bg-primary-600 text-white hover:bg-primary-700 hover-glow'
-                    }`}
-                  >
-                    {profile.isFollowing ? 'Seguindo' : 'Seguir'}
-                  </button>
-                  <button
-                    onClick={handleMessage}
-                    className={`${isMobile ? 'w-full' : ''} px-4 py-2 rounded-lg font-medium bg-green-600 text-white hover:bg-green-700 transition-all duration-300 flex items-center justify-center space-x-2 hover:scale-105 hover:shadow-lg`}
-                  >
-                    <MessageCircle className="w-4 h-4" />
-                    <span>Mensagem</span>
-                  </button>
-                </div>
-              ) : null}
-            </div>
-            
-            {profile.bio && (
-              <p className="text-gray-700 mb-4">{profile.bio}</p>
-            )}
-            
-            <div className={`flex items-center text-sm text-gray-600 ${isMobile ? 'flex-wrap justify-center gap-4' : 'space-x-6'}`}>
-              <div className="flex items-center space-x-1">
-                <Users className="w-4 h-4" />
-                <span>{profile.postsCount} posts</span>
-              </div>
-              <div className="flex items-center space-x-1">
-                <Users className="w-4 h-4" />
-                <span>{profile.followersCount} seguidores</span>
-              </div>
-              <div className="flex items-center space-x-1">
-                <Users className="w-4 h-4" />
-                <span>{profile.followingCount} seguindo</span>
-              </div>
-              <div className={`flex items-center space-x-1 ${isMobile ? 'w-full justify-center' : ''}`}>
-                <Calendar className="w-4 h-4" />
-                <span>Membro desde {formatDate(profile.createdAt)}</span>
-              </div>
-            </div>
+    <div
+      className={`${isMobile ? '' : 'max-w-2xl border-x border-gray-200'} mx-auto -mt-4 -mb-6 min-h-screen bg-white`}
+    >
+      {/* Capa */}
+      <div className="h-40 w-full bg-gray-100">
+        {profile.coverImage && (
+          <img src={profile.coverImage} alt="Capa do perfil" className="w-full h-full object-cover" />
+        )}
+      </div>
+
+      {/* Cabeçalho do perfil */}
+      <div className="px-4 pb-5 border-b border-gray-200">
+        {/* O avatar sobe sobre a capa, como no X. */}
+        <div className="flex items-start justify-between gap-4 mb-4 -mt-10">
+          <div className="rounded-full ring-4 ring-white bg-white">
+            <Avatar name={profile.name} src={profile.avatar} size={80} />
           </div>
+
+          <div className="mt-12 flex items-center gap-2">
+          {isOwnProfile ? (
+            <button
+              onClick={() => setShowEdit(true)}
+              title="Editar perfil"
+              aria-label="Editar perfil"
+              className="p-2 rounded-xl border border-gray-300 text-gray-600 hover:bg-gray-50"
+            >
+              <Edit className="w-5 h-5" />
+            </button>
+          ) : currentUser ? (
+            <div className="flex items-center gap-2">
+              <button
+                onClick={handleFollow}
+                disabled={isTogglingFollow}
+                className={`px-4 py-2 rounded-xl text-body-sm font-medium disabled:opacity-50 ${
+                  profile.isFollowing
+                    ? 'border border-gray-300 text-gray-900 hover:bg-gray-50'
+                    : 'bg-primary-600 text-white hover:bg-primary-700'
+                }`}
+              >
+                {profile.isFollowing ? 'Seguindo' : 'Seguir'}
+              </button>
+              <button
+                onClick={handleMessage}
+                title={`Conversar com ${profile.name}`}
+                className="p-2 rounded-xl border border-gray-300 text-gray-600 hover:bg-gray-50"
+              >
+                <MessageCircle className="w-5 h-5" />
+              </button>
+            </div>
+          ) : null}
+          </div>
+        </div>
+
+        <h1 className="text-heading-md text-gray-900">{profile.name}</h1>
+        <p className="text-body-sm text-gray-500">@{profile.username}</p>
+
+        {profile.bio && <p className="text-body-md text-gray-900 mt-3">{profile.bio}</p>}
+
+        <p className="flex items-center gap-1 text-body-sm text-gray-500 mt-3">
+          <Calendar className="w-4 h-4" />
+          Membro desde {formatDate(profile.createdAt)}
+        </p>
+
+        <div className="flex items-center gap-5 mt-3">
+          {stats.map((stat) => (
+            <span key={stat.label} className="text-body-sm text-gray-500">
+              <strong className="font-semibold text-gray-900">{stat.value}</strong> {stat.label}
+            </span>
+          ))}
         </div>
       </div>
 
       {/* Posts do usuário */}
-      <div className={`${isMobile ? 'bg-white rounded-lg border border-gray-200 p-4' : 'card'}`}>
-        <h2 className="text-xl font-semibold text-gray-900 mb-6">Posts</h2>
-        
-        {postsLoading ? (
-          <div className="space-y-4">
-            {[...Array(3)].map((_, i) => (
-              <div key={i} className="animate-pulse">
-                <div className="h-4 bg-gray-300 rounded w-3/4 mb-2"></div>
-                <div className="h-4 bg-gray-300 rounded w-1/2"></div>
-              </div>
-            ))}
-          </div>
-        ) : posts && posts.length > 0 ? (
-          <div className="space-y-6">
-            {posts.map((post, index) => (
-              <div
-                key={post.id}
-              >
+      {postsLoading ? (
+        <div className="divide-y divide-gray-200">
+          {[...Array(3)].map((_, i) => (
+            <div key={i} className="px-4 py-4 animate-pulse">
+              <div className="h-4 bg-gray-200 rounded w-3/4 mb-2" />
+              <div className="h-4 bg-gray-200 rounded w-1/2" />
+            </div>
+          ))}
+        </div>
+      ) : posts && posts.length > 0 ? (
+        <>
+          <div className="divide-y divide-gray-200">
+            {posts.map((post) => (
+              <div key={post.id} className="px-4 py-4 hover:bg-gray-50">
                 <ProfilePostCard
                   post={post}
                   isOwnProfile={isOwnProfile}
@@ -250,17 +274,28 @@ const Profile = () => {
               </div>
             ))}
           </div>
-        ) : (
-          <div className="text-center py-8">
-            <p className="text-gray-500">Nenhum post ainda.</p>
-          </div>
-        )}
-      </div>
+
+          {hasMorePosts && (
+            <button
+              onClick={() => fetchMorePosts()}
+              disabled={isFetchingMorePosts}
+              className="w-full py-4 text-body-sm text-gray-600 border-t border-gray-200 hover:bg-gray-50 disabled:opacity-50"
+            >
+              {isFetchingMorePosts ? 'Carregando...' : 'Carregar mais posts'}
+            </button>
+          )}
+        </>
+      ) : (
+        <div className="px-6 py-16 text-center">
+          <p className="text-body-sm text-gray-500">Nenhum post ainda.</p>
+        </div>
+      )}
 
       {showEdit && (
         <EditProfileModal
           currentName={profile.name}
           currentBio={profile.bio}
+          currentCover={profile.coverImage}
           onClose={() => setShowEdit(false)}
           onSuccess={async () => {
             setShowEdit(false)

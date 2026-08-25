@@ -26,19 +26,17 @@ const Logo: React.FC<LogoProps> = ({
 
   const finalColor = color || colorVariants[variant]
   const sizeClasses = {
-    sm: "w-6 h-6",
-    md: "w-8 h-8", 
-    lg: "w-12 h-12",
-    xl: "w-16 h-16",
-    "2xl": "w-24 h-24"
+    sm: "h-5 w-auto",
+    md: "h-7 w-auto",
+    lg: "h-9 w-auto",
+    xl: "h-12 w-auto",
+    "2xl": "h-16 w-auto"
   }
 
   const animationClass = animated ? "hover:scale-110 transition-transform duration-300" : ""
 
   return (
     <svg 
-      width="100%" 
-      height="100%" 
       viewBox="0 0 5173 2576" 
       fill="none" 
       xmlns="http://www.w3.org/2000/svg"

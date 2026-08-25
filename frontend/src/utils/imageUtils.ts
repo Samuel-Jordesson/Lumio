@@ -4,7 +4,7 @@
  * - URL relativa: /uploads/filename.jpg (formato antigo - precisa do backend)
  * - URL absoluta: https://... (já processada)
  */
-export const getImageUrl = (imagePath: string, backendUrl?: string): string => {
+export const getImageUrl = (imagePath: string | undefined | null, backendUrl?: string): string => {
   if (!imagePath) return '/default-image.png'
   
   // Se já é uma data URL (Base64), retorna como está
@@ -37,6 +37,6 @@ export const getImageUrls = (images: string[], backendUrl?: string): string[] =>
 /**
  * Verifica se uma imagem é Base64
  */
-export const isBase64Image = (imagePath: string): boolean => {
-  return imagePath.startsWith('data:image/')
+export const isBase64Image = (imagePath: string | undefined | null): boolean => {
+  return Boolean(imagePath?.startsWith('data:image/'))
 }

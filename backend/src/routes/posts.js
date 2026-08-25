@@ -1,75 +1,57 @@
 const express = require('express');
 const { body, validationResult } = require('express-validator');
-const { PrismaClient } = require('@prisma/client');
+const prisma = require('../lib/prisma');
 const auth = require('../middleware/auth');
-const upload = require('../middleware/upload');
+const { mediaUpload } = require('../middleware/mediaUpload');
+const storage = require('../lib/storage');
+const {
+  parseMedia,
+  parsePagination,
+  cursorArgs,
+  splitPage,
+  serializePosts,
+  postInclude
+} = require('../lib/posts');
 
 const router = express.Router();
-const prisma = new PrismaClient();
 
 // @route   GET /api/posts
-// @desc    Get all posts (feed)
+// @desc    Feed. ?scope=all traz posts de todo mundo; ?scope=following (padrão)
+//          traz só de quem o usuário segue, mais os próprios posts.
 // @access  Private
 router.get('/', auth, async (req, res) => {
   try {
-    // Get users that the current user follows
-    const following = await prisma.follow.findMany({
-      where: { followerId: req.user.id },
-      select: { followingId: true }
+    const pagination = parsePagination(req.query);
+    const scope = req.query.scope === 'all' ? 'all' : 'following';
+
+    let where = {};
+
+    if (scope === 'following') {
+      const following = await prisma.follow.findMany({
+        where: { followerId: req.user.id },
+        select: { followingId: true }
+      });
+
+      const followingIds = following.map(f => f.followingId);
+      followingIds.push(req.user.id); // Include current user's posts
+
+      where = { authorId: { in: followingIds } };
+    }
+
+    const rows = await prisma.post.findMany({
+      where,
+      include: postInclude,
+      orderBy: { createdAt: 'desc' },
+      ...cursorArgs(pagination)
     });
 
-    const followingIds = following.map(f => f.followingId);
-    followingIds.push(req.user.id); // Include current user's posts
+    const { items, hasMore, nextCursor } = splitPage(rows, pagination.limit);
 
-    const posts = await prisma.post.findMany({
-      where: {
-        authorId: { in: followingIds }
-      },
-      include: {
-        author: {
-          select: {
-            id: true,
-            name: true,
-            username: true,
-            avatar: true
-          }
-        },
-        _count: {
-          select: {
-            likes: true,
-            comments: true
-          }
-        }
-      },
-      orderBy: { createdAt: 'desc' }
+    res.json({
+      posts: await serializePosts(items, req.user.id),
+      hasMore,
+      nextCursor
     });
-
-    // Check if current user liked each post
-    const postsWithLikes = await Promise.all(
-      posts.map(async (post) => {
-        const isLiked = await prisma.like.findUnique({
-          where: {
-            userId_postId: {
-              userId: req.user.id,
-              postId: post.id
-            }
-          }
-        });
-
-        return {
-          id: post.id,
-          content: post.content,
-          images: post.images ? JSON.parse(post.images) : [],
-          author: post.author,
-          likesCount: post._count.likes,
-          commentsCount: post._count.comments,
-          isLiked: !!isLiked,
-          createdAt: post.createdAt
-        };
-      })
-    );
-
-    res.json(postsWithLikes);
   } catch (error) {
     console.error('Get posts error:', error);
     res.status(500).json({ message: 'Server error' });
@@ -79,31 +61,31 @@ router.get('/', auth, async (req, res) => {
 // @route   POST /api/posts
 // @desc    Create a post
 // @access  Private
-router.post('/', auth, upload.array('images', 10), [
-  body('content', 'Content is required').not().isEmpty().isLength({ max: 500 })
+router.post('/', auth, mediaUpload('media', 10), [
+  body('content').optional().trim().isLength({ max: 500 })
+    .withMessage('O post pode ter no máximo 500 caracteres')
 ], async (req, res) => {
   const errors = validationResult(req);
   if (!errors.isEmpty()) {
     return res.status(400).json({ message: errors.array()[0].msg });
   }
 
-  try {
-    const { content } = req.body;
-    let images = null;
+  const content = (req.body.content || '').trim();
+  const files = req.files || [];
 
-    // Handle image uploads - Convert to Base64 for Render compatibility
-    if (req.files && req.files.length > 0) {
-      const imageDataUrls = req.files.map(file => {
-        const base64 = file.buffer.toString('base64');
-        return `data:${file.mimetype};base64,${base64}`;
-      });
-      images = JSON.stringify(imageDataUrls);
-    }
+  if (!content && files.length === 0) {
+    return res.status(400).json({ message: 'Escreva algo ou anexe um arquivo.' });
+  }
+
+  try {
+    // Grava em disco e guarda só a URL — nada de Base64 no banco.
+    const saved = await Promise.all(files.map((file) => storage.save(file)));
+    const media = saved.length > 0 ? JSON.stringify(saved) : null;
 
     const post = await prisma.post.create({
       data: {
         content,
-        images,
+        media,
         authorId: req.user.id
       },
       include: {
@@ -121,7 +103,8 @@ router.post('/', auth, upload.array('images', 10), [
     res.json({
       id: post.id,
       content: post.content,
-      images: post.images ? JSON.parse(post.images) : [],
+      images: [],
+      media: parseMedia(post),
       author: post.author,
       likesCount: 0,
       commentsCount: 0,
@@ -203,7 +186,7 @@ router.post('/:id/like', auth, async (req, res) => {
 // @route   PUT /api/posts/:id
 // @desc    Update a post
 // @access  Private
-router.put('/:id', auth, upload.array('images', 10), [
+router.put('/:id', auth, mediaUpload('media', 10), [
   body('content', 'Content is required').not().isEmpty().isLength({ max: 500 })
 ], async (req, res) => {
   const errors = validationResult(req);
@@ -218,7 +201,7 @@ router.put('/:id', auth, upload.array('images', 10), [
     // Check if post exists and user owns it
     const existingPost = await prisma.post.findUnique({
       where: { id },
-      select: { authorId: true, images: true }
+      select: { authorId: true, media: true }
     });
 
     if (!existingPost) {
@@ -229,23 +212,23 @@ router.put('/:id', auth, upload.array('images', 10), [
       return res.status(403).json({ message: 'Não autorizado a editar este post' });
     }
 
-    let images = existingPost.images;
+    const data = { content };
 
-    // Handle new image uploads - Convert to Base64 for Render compatibility
+    // Anexos novos substituem os antigos; os arquivos antigos saem do disco
+    // para não virar lixo órfão.
     if (req.files && req.files.length > 0) {
-      const imageDataUrls = req.files.map(file => {
-        const base64 = file.buffer.toString('base64');
-        return `data:${file.mimetype};base64,${base64}`;
-      });
-      images = JSON.stringify(imageDataUrls);
+      const saved = await Promise.all(req.files.map((file) => storage.save(file)));
+      data.media = JSON.stringify(saved);
+      data.images = null;
+
+      for (const item of parseMedia(existingPost)) {
+        await storage.remove(item.url);
+      }
     }
 
     const updatedPost = await prisma.post.update({
       where: { id },
-      data: {
-        content,
-        images
-      },
+      data,
       include: {
         author: {
           select: {
@@ -278,6 +261,7 @@ router.put('/:id', auth, upload.array('images', 10), [
       id: updatedPost.id,
       content: updatedPost.content,
       images: updatedPost.images ? JSON.parse(updatedPost.images) : [],
+      media: parseMedia(updatedPost),
       author: updatedPost.author,
       likesCount: updatedPost._count.likes,
       commentsCount: updatedPost._count.comments,
@@ -300,7 +284,7 @@ router.delete('/:id', auth, async (req, res) => {
     // Check if post exists and user owns it
     const existingPost = await prisma.post.findUnique({
       where: { id },
-      select: { authorId: true }
+      select: { authorId: true, media: true }
     });
 
     if (!existingPost) {
@@ -311,9 +295,13 @@ router.delete('/:id', auth, async (req, res) => {
       return res.status(403).json({ message: 'Não autorizado a excluir este post' });
     }
 
-    await prisma.post.delete({
-      where: { id }
-    });
+    await prisma.post.delete({ where: { id } });
+
+    // Apaga os arquivos depois do post: se falhar, sobra arquivo órfão em vez
+    // de um post apontando para arquivo inexistente.
+    for (const item of parseMedia(existingPost)) {
+      await storage.remove(item.url);
+    }
 
     res.json({ message: 'Post excluído com sucesso' });
   } catch (error) {
@@ -367,39 +355,61 @@ router.get('/trending', async (req, res) => {
 });
 
 // @route   GET /api/posts/recent
-// @desc    Get all recent posts from everyone
+// @desc    Posts recentes de todo mundo. ?media=photos traz só os que têm
+//          imagem; ?media=videos existe para a aba do Explorar, mas hoje sempre
+//          volta vazio — o upload só aceita `image/*` (ver middleware/upload.js).
 // @access  Public
 router.get('/recent', async (req, res) => {
   try {
-    const posts = await prisma.post.findMany({
-      include: {
-        author: {
-          select: {
-            name: true,
-            username: true,
-            avatar: true
-          }
-        },
-        _count: {
-          select: {
-            likes: true,
-            comments: true
-          }
-        }
-      },
+    const pagination = parsePagination(req.query);
+    const { media, q } = req.query;
+
+    const filters = [];
+
+    if (media === 'photos') {
+      // `images` guarda um array JSON em texto; sem imagem é null ou "[]".
+      filters.push({
+        OR: [
+          { AND: [{ images: { not: null } }, { NOT: { images: '[]' } }] },
+          { media: { contains: '"kind":"image"' } }
+        ]
+      });
+    } else if (media === 'videos') {
+      filters.push({ media: { contains: '"kind":"video"' } });
+    }
+
+    // `mode: 'insensitive'` é necessário no Postgres — sem ele, procurar "ana"
+    // não encontraria "Ana".
+    if (typeof q === 'string' && q.trim().length >= 2) {
+      filters.push({ content: { contains: q.trim(), mode: 'insensitive' } });
+    }
+
+    const where = filters.length > 0 ? { AND: filters } : {};
+
+    const rows = await prisma.post.findMany({
+      where,
+      include: postInclude,
       orderBy: { createdAt: 'desc' },
-      take: 50
+      ...cursorArgs(pagination)
     });
 
-    res.json(posts.map(post => ({
-      id: post.id,
-      content: post.content,
-      images: post.images ? JSON.parse(post.images) : [],
-      author: post.author,
-      likesCount: post._count.likes,
-      commentsCount: post._count.comments,
-      createdAt: post.createdAt
-    })));
+    const { items, hasMore, nextCursor } = splitPage(rows, pagination.limit);
+
+    // Rota pública: sem usuário logado não há isLiked para calcular.
+    res.json({
+      posts: items.map(post => ({
+        id: post.id,
+        content: post.content,
+        images: post.images ? JSON.parse(post.images) : [],
+        media: parseMedia(post),
+        author: post.author,
+        likesCount: post._count.likes,
+        commentsCount: post._count.comments,
+        createdAt: post.createdAt
+      })),
+      hasMore,
+      nextCursor
+    });
   } catch (error) {
     console.error('Get recent posts error:', error);
     res.status(500).json({ message: 'Server error' });

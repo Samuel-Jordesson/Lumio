@@ -20,7 +20,7 @@ const PostImageGallery: React.FC<PostImageGalleryProps> = ({ images }) => {
   const visibleImages = showAll ? processedImages : processedImages.slice(0, maxVisible)
   const remainingCount = processedImages.length - maxVisible
 
-  const getGridClass = (count: number) => {
+  const getGridClass = () => {
     // Sempre usar grid de 2 colunas para manter tamanho consistente
     return 'grid-cols-2'
   }
@@ -49,7 +49,7 @@ const PostImageGallery: React.FC<PostImageGalleryProps> = ({ images }) => {
   return (
     <>
       <div className="mt-3">
-        <div className={`grid gap-2 ${getGridClass(visibleImages.length)}`}>
+        <div className={`grid gap-2 ${getGridClass()}`}>
           {visibleImages.map((image, index) => (
             <div 
               key={index} 

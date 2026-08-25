@@ -1,5 +1,18 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../contexts/AuthContext';
+import { api } from '../services/api';
+
+// A chave VAPID chega em base64url; o PushManager exige um Uint8Array.
+const urlBase64ToUint8Array = (base64String: string): Uint8Array<ArrayBuffer> => {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const raw = window.atob(base64);
+
+  const bytes = new Uint8Array(new ArrayBuffer(raw.length));
+  for (let i = 0; i < raw.length; i += 1) bytes[i] = raw.charCodeAt(i);
+
+  return bytes;
+};
 
 interface NotificationPermission {
   granted: boolean;
@@ -91,30 +104,19 @@ export const useNotifications = () => {
 
   // Inscrever para push notifications
   const subscribeToPush = useCallback(async () => {
-    if (!registration) return;
+    if (!registration || !user) return;
 
     try {
+      // A chave vem do backend para não precisar duplicá-la num env do frontend
+      // (e para o servidor ser a fonte única da verdade sobre o par VAPID).
+      const { data } = await api.get<{ publicKey: string }>('/notifications/vapid-public-key');
+
       const subscription = await registration.pushManager.subscribe({
         userVisibleOnly: true,
-        applicationServerKey: process.env.VITE_VAPID_PUBLIC_KEY
+        applicationServerKey: urlBase64ToUint8Array(data.publicKey)
       });
 
-      console.log('Push subscription:', subscription);
-      
-      // Enviar subscription para o backend
-      if (user) {
-        await fetch('/api/notifications/subscribe', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${localStorage.getItem('token')}`
-          },
-          body: JSON.stringify({
-            subscription: subscription,
-            userId: user.id
-          })
-        });
-      }
+      await api.post('/notifications/subscribe', { subscription });
     } catch (error) {
       console.error('Erro ao inscrever para push:', error);
     }
@@ -134,7 +136,8 @@ export const useNotifications = () => {
       tag: data.tag || 'lumio-notification',
       requireInteraction: false,
       silent: false,
-      vibrate: [200, 100, 200],
+      // `vibrate` só vale para notificações de service worker e não está no lib.dom.
+      ...{ vibrate: [200, 100, 200] },
       data: data.data || {}
     };
 
@@ -155,7 +158,8 @@ export const useNotifications = () => {
       tag: data.tag || 'lumio-notification',
       requireInteraction: false,
       silent: false,
-      vibrate: [200, 100, 200],
+      // `vibrate` só vale para notificações de service worker e não está no lib.dom.
+      ...{ vibrate: [200, 100, 200] },
       data: data.data || {}
     });
   }, [registration]);

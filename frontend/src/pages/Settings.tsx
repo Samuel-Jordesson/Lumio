@@ -2,13 +2,10 @@ import { useState } from 'react'
 import { useMutation, useQueryClient } from 'react-query'
 import { api } from '../services/api'
 import { useAuth } from '../contexts/AuthContext'
-import { X, Lock, Mail, User, Eye, EyeOff } from 'lucide-react'
+import { Lock, Mail, User, Eye, EyeOff, Bell, LogOut } from 'lucide-react'
+import useIsMobile from '../hooks/useIsMobile'
+import NotificationSettings from '../components/NotificationSettings'
 import toast from 'react-hot-toast'
-
-interface SettingsModalProps {
-  isOpen: boolean
-  onClose: () => void
-}
 
 interface PasswordForm {
   currentPassword: string
@@ -26,8 +23,17 @@ interface UsernameForm {
   password: string
 }
 
-const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose }) => {
-  const [activeSection, setActiveSection] = useState<'password' | 'email' | 'username'>('password')
+type Section = 'password' | 'email' | 'username' | 'notifications'
+
+const SECTIONS = [
+  { key: 'password', label: 'Senha', icon: Lock },
+  { key: 'email', label: 'Email', icon: Mail },
+  { key: 'username', label: 'Usuário', icon: User },
+  { key: 'notifications', label: 'Notificações', icon: Bell }
+] as const
+
+const Settings = () => {
+  const [activeSection, setActiveSection] = useState<Section>('password')
   const [showPasswords, setShowPasswords] = useState({
     current: false,
     new: false,
@@ -52,8 +58,9 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose }) => {
     password: ''
   })
 
-  const { user } = useAuth()
+  const { user, logout } = useAuth()
   const queryClient = useQueryClient()
+  const isMobile = useIsMobile()
 
   // Mutations
   const changePasswordMutation = useMutation(
@@ -149,66 +156,43 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose }) => {
     setShowPasswords(prev => ({ ...prev, [field]: !prev[field] }))
   }
 
-  if (!isOpen) return null
-
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-      <div className="bg-white rounded-lg w-full max-w-2xl mx-4 h-[600px] flex flex-col overflow-hidden">
-        {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-gray-200 flex-shrink-0">
-          <h2 className="text-xl font-semibold text-gray-900">Configurações</h2>
-          <button
-            onClick={onClose}
-            className="text-gray-400 hover:text-gray-600"
-          >
-            <X className="w-6 h-6" />
-          </button>
-        </div>
+    <div
+      className={`${isMobile ? '' : 'max-w-4xl border-x border-gray-200'} mx-auto -mt-4 -mb-6 min-h-screen bg-white`}
+    >
+      <div className="px-4 py-4 border-b border-gray-200">
+        <h1 className="text-heading-sm text-gray-900">Configurações</h1>
+      </div>
 
-        <div className="flex flex-1 overflow-hidden">
-          {/* Sidebar */}
-          <div className="w-64 bg-gray-50 border-r border-gray-200 p-4 flex-shrink-0">
-            <nav className="space-y-2">
-              <button
-                onClick={() => setActiveSection('password')}
-                className={`w-full flex items-center space-x-3 px-4 py-3 rounded-lg text-left ${
-                  activeSection === 'password'
-                    ? 'bg-primary-50 text-primary-700 border border-primary-200'
-                    : 'text-gray-600 hover:bg-gray-100'
-                }`}
-              >
-                <Lock className="w-5 h-5" />
-                <span className="font-medium">Alterar Senha</span>
-              </button>
-              
-              <button
-                onClick={() => setActiveSection('email')}
-                className={`w-full flex items-center space-x-3 px-4 py-3 rounded-lg text-left ${
-                  activeSection === 'email'
-                    ? 'bg-primary-50 text-primary-700 border border-primary-200'
-                    : 'text-gray-600 hover:bg-gray-100'
-                }`}
-              >
-                <Mail className="w-5 h-5" />
-                <span className="font-medium">Alterar Email</span>
-              </button>
-              
-              <button
-                onClick={() => setActiveSection('username')}
-                className={`w-full flex items-center space-x-3 px-4 py-3 rounded-lg text-left ${
-                  activeSection === 'username'
-                    ? 'bg-primary-50 text-primary-700 border border-primary-200'
-                    : 'text-gray-600 hover:bg-gray-100'
-                }`}
-              >
-                <User className="w-5 h-5" />
-                <span className="font-medium">Alterar @</span>
-              </button>
-            </nav>
-          </div>
+      {/* Menu vertical à esquerda + conteúdo à direita. No mobile ele vira
+          uma faixa rolável no topo, porque não há largura para as duas colunas. */}
+      <div className={isMobile ? '' : 'flex items-start'}>
+        <nav
+          className={
+            isMobile
+              ? 'flex gap-1 overflow-x-auto px-2 py-2 border-b border-gray-200'
+              : 'w-52 shrink-0 p-2 border-r border-gray-200 space-y-1 sticky top-20'
+          }
+        >
+          {SECTIONS.map((section) => (
+            <button
+              key={section.key}
+              onClick={() => setActiveSection(section.key)}
+              className={`flex items-center gap-3 px-3 py-2 rounded-xl text-body-sm whitespace-nowrap ${
+                isMobile ? '' : 'w-full text-left'
+              } ${
+                activeSection === section.key
+                  ? 'bg-gray-100 text-gray-900 font-medium'
+                  : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
+              }`}
+            >
+              <section.icon className="w-4 h-4 shrink-0" />
+              <span>{section.label}</span>
+            </button>
+          ))}
+        </nav>
 
-          {/* Content */}
-          <div className="flex-1 p-6 overflow-y-auto min-h-0">
+        <div className="flex-1 min-w-0 px-4 py-5">
             {/* Alterar Senha */}
             {activeSection === 'password' && (
               <div className="h-full flex flex-col">
@@ -419,11 +403,27 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose }) => {
                 </form>
               </div>
             )}
-          </div>
+
+            {/* Notificações */}
+            {activeSection === 'notifications' && (
+              <div>
+                <h3 className="text-lg font-semibold text-gray-900 mb-4">Notificações</h3>
+                <NotificationSettings />
+              </div>
+            )}
+
+        {/* Sair: único ponto de logout no desktop. */}
+        <button
+          onClick={logout}
+          className="w-full flex items-center justify-center gap-2 mt-8 py-3 rounded-xl border border-gray-300 text-body-sm font-medium text-red-600 hover:bg-red-50"
+        >
+            <LogOut className="w-4 h-4" />
+            Sair da conta
+          </button>
         </div>
       </div>
     </div>
   )
 }
 
-export default SettingsModal
+export default Settings

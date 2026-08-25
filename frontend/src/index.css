@@ -194,15 +194,11 @@
   }
 
   .input-field {
-    @apply w-full px-3 py-2 border border-secondary-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all duration-200 focus:scale-[1.02];
+    @apply w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-gray-500;
   }
 
   .card {
     @apply bg-white rounded-xl shadow-sm border border-gray-100 p-6 transition-all duration-300 hover:shadow-md hover:border-gray-200;
-  }
-  
-  .card-elevated {
-    @apply bg-white rounded-xl shadow-lg border border-gray-50 p-6 transition-all duration-300 hover:shadow-xl hover:-translate-y-1;
   }
   
   .card-minimal {
@@ -250,11 +246,6 @@
     animation: shake 0.5s ease-in-out;
   }
   
-  /* Animações de hover especiais */
-  .hover-lift {
-    @apply transition-all duration-300 hover:transform hover:-translate-y-1 hover:shadow-lg;
-  }
-  
   .hover-glow {
     @apply transition-all duration-300 hover:shadow-lg hover:shadow-primary-500/25;
   }
@@ -280,15 +271,6 @@
   .stagger-fade-in > *:nth-child(9) { animation-delay: 0.9s; }
   .stagger-fade-in > *:nth-child(10) { animation-delay: 1.0s; }
   
-  /* Animações específicas para mensagens */
-  .message-sent {
-    animation: messageSlideInRight 0.4s ease-out;
-  }
-  
-  .message-received {
-    animation: messageSlideInLeft 0.4s ease-out;
-  }
-  
   .message-bounce-in {
     animation: messageBounceIn 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55);
   }
@@ -309,16 +291,6 @@
   .typing-dots span:nth-child(2) { animation-delay: 0.2s; }
   .typing-dots span:nth-child(3) { animation-delay: 0.4s; }
   
-  /* Efeito de hover para mensagens */
-  .message-hover {
-    transition: all 0.2s ease;
-  }
-  
-  .message-hover:hover {
-    transform: scale(1.02);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-  }
-
   /* Esconde barra de rolagem APENAS da área de mensagens */
   .messages-area {
     scrollbar-width: none; /* Firefox */
@@ -379,7 +351,6 @@
   }
   
   /* Performance otimizations */
-  .hover-lift,
   .hover-glow,
   .hover-rotate {
     will-change: transform;
@@ -409,11 +380,6 @@
     opacity: 0 !important;
     transition: all 0.3s ease-in-out !important;
   }
-}
-
-/* Shadow utilities for fixed elements */
-.shadow-up {
-  box-shadow: 0 -4px 6px -1px rgba(0, 0, 0, 0.1), 0 -2px 4px -1px rgba(0, 0, 0, 0.06);
 }
 
 /* Pulse animation for notifications */

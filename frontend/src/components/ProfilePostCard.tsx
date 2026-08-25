@@ -1,16 +1,18 @@
 import { useState } from 'react'
 import { Heart, MessageCircle, MoreHorizontal, Edit, Trash2 } from 'lucide-react'
 import { api } from '../services/api'
-import PostImageGallery from './PostImageGallery'
+import PostMedia from './PostMedia'
 import EditPostModal from './EditPostModal'
 import ConfirmDialog from './ConfirmDialog'
 import toast from 'react-hot-toast'
 import { useQueryClient } from 'react-query'
+import type { MediaItem } from './MediaAttachment'
 
 interface Post {
   id: string
   content: string
   images?: string[]
+  media?: MediaItem[]
   likesCount: number
   commentsCount: number
   isLiked: boolean
@@ -79,7 +81,7 @@ const ProfilePostCard: React.FC<ProfilePostCardProps> = ({
 
   return (
     <>
-      <div className="border-b border-gray-200 pb-6 last:border-b-0">
+      <div>
         {/* Header do post */}
         <div className="flex items-center justify-between mb-3">
           <span className="text-sm text-gray-500">{formatDate(post.createdAt)}</span>
@@ -88,19 +90,19 @@ const ProfilePostCard: React.FC<ProfilePostCardProps> = ({
             <div className="relative">
               <button
                 onClick={() => setShowMenu(!showMenu)}
-                className="p-1 hover:bg-gray-100 rounded-full transition-colors"
+                className="p-1 text-gray-400 hover:text-gray-700"
               >
-                <MoreHorizontal className="w-4 h-4 text-gray-500" />
+                <MoreHorizontal className="w-4 h-4" />
               </button>
               
               {showMenu && (
-                <div className="absolute right-0 top-8 bg-white border border-gray-200 rounded-lg shadow-lg py-2 min-w-[120px] z-10">
+                <div className="absolute right-0 top-8 bg-white border border-gray-200 rounded-xl shadow-sm py-2 min-w-[120px] z-10">
                   <button
                     onClick={() => {
                       setShowEditModal(true)
                       setShowMenu(false)
                     }}
-                    className="w-full flex items-center space-x-2 px-4 py-2 text-left hover:bg-gray-50 transition-colors"
+                    className="w-full flex items-center space-x-2 px-4 py-2 text-left hover:bg-gray-50"
                   >
                     <Edit className="w-4 h-4 text-gray-500" />
                     <span className="text-sm text-gray-700">Editar</span>
@@ -110,7 +112,7 @@ const ProfilePostCard: React.FC<ProfilePostCardProps> = ({
                       setShowDeleteConfirm(true)
                       setShowMenu(false)
                     }}
-                    className="w-full flex items-center space-x-2 px-4 py-2 text-left hover:bg-gray-50 transition-colors"
+                    className="w-full flex items-center space-x-2 px-4 py-2 text-left hover:bg-gray-50"
                   >
                     <Trash2 className="w-4 h-4 text-red-500" />
                     <span className="text-sm text-red-600">Excluir</span>
@@ -124,14 +126,14 @@ const ProfilePostCard: React.FC<ProfilePostCardProps> = ({
         {/* Conteúdo do post */}
         <div className="mb-4">
           <p className="text-gray-900 whitespace-pre-wrap mb-3">{post.content}</p>
-          <PostImageGallery images={post.images || []} />
+          <PostMedia media={post.media} images={post.images} />
         </div>
 
         {/* Ações do post */}
         <div className="flex items-center space-x-6">
           <button
             onClick={handleLike}
-            className={`flex items-center space-x-2 transition-colors ${
+            className={`flex items-center space-x-2 ${
               post.isLiked ? 'text-red-500' : 'text-gray-500 hover:text-red-500'
             }`}
           >

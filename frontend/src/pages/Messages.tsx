@@ -3,9 +3,12 @@ import { useQuery } from 'react-query'
 import { useSocket } from '../contexts/SocketContext'
 import { useAuth } from '../contexts/AuthContext'
 import { api } from '../services/api'
-import { Send, Search, MoreVertical, ArrowLeft, MessageCircle } from 'lucide-react'
+import { Search, MoreVertical, ArrowLeft, MessageCircle } from 'lucide-react'
 import useIsMobile from '../hooks/useIsMobile'
-import { getImageUrl } from '../utils/imageUtils'
+import Avatar from '../components/Avatar'
+import ChatComposer from '../components/ChatComposer'
+import MediaViewer from '../components/MediaViewer'
+import MediaAttachment, { MediaItem } from '../components/MediaAttachment'
 
 interface Conversation {
   id: string
@@ -26,6 +29,9 @@ interface Conversation {
 interface Message {
   id: string
   content: string
+  image?: string | null
+  media?: MediaItem | null
+  isSticker?: boolean
   createdAt: string
   isFromMe: boolean
   senderId?: string
@@ -34,14 +40,14 @@ interface Message {
 const Messages = () => {
   const [selectedConversation, setSelectedConversation] = useState<string | null>(null)
   const [messages, setMessages] = useState<Message[]>([])
-  const [newMessage, setNewMessage] = useState('')
-  const [newlyAddedMessages, setNewlyAddedMessages] = useState<Set<string>>(new Set())
   const [typingUsers, setTypingUsers] = useState<Set<string>>(new Set())
-  const [isTypingTimeout, setIsTypingTimeout] = useState<NodeJS.Timeout | null>(null)
+  const [isTypingTimeout, setIsTypingTimeout] = useState<ReturnType<typeof setTimeout> | null>(null)
   const { socket } = useSocket()
   const { user } = useAuth()
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const isMobile = useIsMobile()
+  const [viewing, setViewing] = useState<Message | null>(null)
+  const [viewingUrl, setViewingUrl] = useState<string | null>(null)
 
   const scrollToBottom = () => {
     if (messagesEndRef.current) {
@@ -93,18 +99,6 @@ const Messages = () => {
             isFromMe: false  // Sempre false para mensagens recebidas via socket
           };
           setMessages(prev => [...prev, messageWithCorrectFlag]);
-          // Marca como mensagem recém-recebida para animação
-          setNewlyAddedMessages(prev => new Set([...prev, message.id]));
-          console.log('Message added via socket:', messageWithCorrectFlag);
-          
-          // Remove da lista de mensagens novas após a animação
-          setTimeout(() => {
-            setNewlyAddedMessages(prev => {
-              const newSet = new Set(prev);
-              newSet.delete(message.id);
-              return newSet;
-            });
-          }, 500);
         } else {
           console.log('Message ignored (from current user):', message.senderId, user?.id);
         }
@@ -142,44 +136,44 @@ const Messages = () => {
     }
   }, [isTypingTimeout])
 
-  const sendMessage = async () => {
-    if (!newMessage.trim() || !selectedConversation) return
+  const sendMessage = async ({ content, image, stickerId }: { content: string; image: File | null; stickerId?: string }) => {
+    if (!selectedConversation) return
 
-    const messageContent = newMessage
-    setNewMessage('')
-    
-    // Para indicador de digitação ao enviar mensagem
-    if (socket && selectedConversation) {
-      socket.emit('typing-stop', selectedConversation)
-    }
+    // Para o indicador de digitação ao enviar.
+    if (socket) socket.emit('typing-stop', selectedConversation)
     if (isTypingTimeout) {
       clearTimeout(isTypingTimeout)
       setIsTypingTimeout(null)
     }
 
-    try {
-      const response = await api.post(`/conversations/${selectedConversation}/messages`, {
-        content: messageContent
-      })
+    const form = new FormData()
+    form.append('content', content)
+    if (image) form.append('image', image)
+    if (stickerId) form.append('stickerId', stickerId)
 
-      // Só adiciona a mensagem localmente, não via socket (evita duplicação)
-      setMessages(prev => [...prev, response.data])
-      // Marca como mensagem recém-enviada para animação
-      setNewlyAddedMessages(prev => new Set([...prev, response.data.id]));
-      
-      // Remove da lista de mensagens novas após a animação
-      setTimeout(() => {
-        setNewlyAddedMessages(prev => {
-          const newSet = new Set(prev);
-          newSet.delete(response.data.id);
-          return newSet;
-        });
-      }, 500);
-    } catch (error) {
-      console.error('Error sending message:', error)
-      // Em caso de erro, restaura a mensagem
-      setNewMessage(messageContent)
+    const response = await api.post(`/conversations/${selectedConversation}/messages`, form)
+
+    // Só adiciona a mensagem localmente, não via socket (evita duplicação)
+    setMessages(prev => [...prev, response.data])
+  }
+
+  // Sinaliza digitação enquanto o usuário escreve, com parada automática após
+  // 2s de inatividade.
+  const handleDraftChange = (value: string) => {
+    if (!socket || !selectedConversation) return
+
+    if (isTypingTimeout) clearTimeout(isTypingTimeout)
+
+    if (!value.trim()) {
+      socket.emit('typing-stop', selectedConversation)
+      setIsTypingTimeout(null)
+      return
     }
+
+    socket.emit('typing-start', selectedConversation)
+    setIsTypingTimeout(setTimeout(() => {
+      socket.emit('typing-stop', selectedConversation)
+    }, 2000))
   }
 
   const formatTime = (dateString: string) => {
@@ -215,9 +209,13 @@ const Messages = () => {
     }
   }, [isMobile, selectedConversation])
 
+  // No desktop o chat ocupa toda a área de conteúdo, encostado no header:
+  // -mx-6/-mt-4/-mb-6 cancelam o padding do <main> e a altura desconta os 80px
+  // do header (h-20). Antes era max-w-6xl com h-[calc(100vh-200px)], o que
+  // deixava faixas vazias dos lados e sobras em cima e embaixo.
   return (
-    <div className={`${isMobile ? (selectedConversation ? 'h-screen' : 'h-[calc(100vh-128px)]') : 'max-w-6xl mx-auto h-[calc(100vh-200px)]'}`}>
-      <div className={`${isMobile ? 'h-full' : 'bg-white rounded-lg shadow-sm border border-gray-200 h-full'} flex`}>
+    <div className={`${isMobile ? (selectedConversation ? 'h-screen' : 'h-[calc(100vh-128px)]') : '-mx-6 -mt-4 -mb-6 h-[calc(100vh-80px)]'}`}>
+      <div className={`${isMobile ? 'h-full' : 'bg-white border-t border-gray-200 h-full'} flex`}>
         {/* Lista de conversas */}
         <div         className={`${
           isMobile 
@@ -229,11 +227,11 @@ const Messages = () => {
           <div className="p-4 border-b border-gray-200">
             <h2 className="text-xl font-semibold text-gray-900 mb-4">Mensagens</h2>
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4 transition-colors duration-200" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4 pointer-events-none" />
               <input
                 type="text"
                 placeholder="Pesquisar conversas..."
-                className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all duration-300 focus:scale-105 focus:shadow-lg"
+                className="w-full pl-10 pr-4 py-2 text-sm bg-gray-50 border border-gray-200 rounded-lg placeholder:text-gray-400 focus:outline-none focus:bg-white focus:border-gray-400"
               />
             </div>
           </div>
@@ -253,23 +251,19 @@ const Messages = () => {
               </div>
             ) : (
               <div className="divide-y divide-gray-200">
-                {conversations?.map((conversation, index) => (
+                {conversations?.map((conversation) => (
                   <div
                     key={conversation.id}
                     onClick={() => setSelectedConversation(conversation.id)}
-                    className={`p-4 cursor-pointer hover:bg-gray-50 transition-all duration-300 hover-lift ${
-                      selectedConversation === conversation.id ? 'bg-primary-50 shadow-sm' : ''
+                    className={`p-4 cursor-pointer hover:bg-gray-50 ${
+                      selectedConversation === conversation.id ? 'bg-gray-100' : ''
                     }`}
                   >
                     <div className="flex items-center space-x-3">
                       <div className="relative">
-                        <img
-                          src={getImageUrl(conversation.user.avatar) || '/default-avatar.png'}
-                          alt={conversation.user.name}
-                          className="w-10 h-10 rounded-full object-cover transition-transform duration-300 hover:scale-110"
-                        />
+                        <Avatar name={conversation.user.name} src={conversation.user.avatar} size={40} />
                         {conversation.unreadCount > 0 && (
-                          <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center animate-bounce-gentle">
+                          <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">
                             {conversation.unreadCount}
                           </span>
                         )}
@@ -318,7 +312,7 @@ const Messages = () => {
           {selectedConversation ? (
             <>
               {/* Header da conversa */}
-              <div className={`${isMobile ? 'fixed top-0 left-0 right-0 z-50 bg-white shadow-md' : ''} p-4 border-b border-gray-200 flex items-center justify-between`}>
+              <div className={`${isMobile ? 'fixed top-0 left-0 right-0 z-50 bg-white border-b border-gray-200' : ''} p-4 border-b border-gray-200 flex items-center justify-between`}>
                 {isMobile && (
                   <button
                     onClick={() => setSelectedConversation(null)}
@@ -328,10 +322,10 @@ const Messages = () => {
                   </button>
                 )}
                 <div className="flex items-center space-x-3">
-                  <img
-                    src={getImageUrl(conversations?.find(c => c.id === selectedConversation)?.user.avatar) || '/default-avatar.png'}
-                    alt="Avatar"
-                    className={`${isMobile ? 'w-10 h-10' : 'w-8 h-8'} rounded-full object-cover`}
+                  <Avatar
+                    name={conversations?.find(c => c.id === selectedConversation)?.user.name}
+                    src={conversations?.find(c => c.id === selectedConversation)?.user.avatar}
+                    size={isMobile ? 40 : 32}
                   />
                   <div>
                     <p className={`${isMobile ? 'text-heading-xs' : 'font-medium'} text-gray-900`}>
@@ -349,36 +343,58 @@ const Messages = () => {
 
               {/* Mensagens */}
               <div className={`flex-1 overflow-y-auto space-y-4 messages-area ${isMobile ? 'pt-20 pb-24 px-4 h-screen' : 'p-4'}`}>
-                {messages.map((message) => {
-                  const isNewMessage = newlyAddedMessages.has(message.id);
-                  const animationClass = isNewMessage 
-                    ? message.isFromMe 
-                      ? 'message-sent' 
-                      : 'message-received'
-                    : '';
-                  
-                  return (
+                {messages.map((message) => (
                     <div
                       key={message.id}
                       className={`flex ${message.isFromMe ? 'justify-end' : 'justify-start'}`}
                     >
                       <div
-                        className={`max-w-xs lg:max-w-md px-4 py-2 rounded-lg message-hover ${animationClass} ${
-                          message.isFromMe
-                            ? 'bg-primary-600 text-white'
-                            : 'bg-gray-200 text-gray-900'
+                        className={`max-w-xs lg:max-w-md rounded-lg ${
+                          // Sem texto (figurinha ou imagem sozinha) o balão fica
+                          // transparente — o fundo colorido atrapalharia a imagem.
+                          message.content ? 'px-4 py-2' : ''
+                        } ${
+                          !message.content
+                            ? ''
+                            : message.isFromMe
+                              ? 'bg-primary-600 text-white'
+                              : 'bg-gray-100 text-gray-900'
                         }`}
                       >
-                        <p className="text-sm">{message.content}</p>
+                        {message.media && (
+                          <div className="mb-1 max-w-sm">
+                            <MediaAttachment item={message.media} onOpenImage={setViewingUrl} />
+                          </div>
+                        )}
+
+                        {message.image && (
+                          <button
+                            onClick={() => setViewing(message)}
+                            title={message.isSticker ? 'Ver figurinha' : 'Ver imagem'}
+                            className="block"
+                          >
+                            <img
+                              src={message.image}
+                              alt={message.isSticker ? 'Figurinha' : 'Imagem enviada'}
+                              className={
+                                message.isSticker
+                                  ? 'mb-1 h-28 w-28 object-contain'
+                                  : 'mb-1 max-h-64 rounded-lg object-cover'
+                              }
+                            />
+                          </button>
+                        )}
+                        {message.content && <p className="text-sm">{message.content}</p>}
                         <p className={`text-xs mt-1 ${
-                          message.isFromMe ? 'text-primary-200' : 'text-gray-500'
+                          !message.content
+                            ? 'text-gray-500'
+                            : message.isFromMe ? 'text-primary-200' : 'text-gray-500'
                         }`}>
                           {formatTime(message.createdAt)}
                         </p>
                       </div>
                     </div>
-                  );
-                })}
+                ))}
                 
                 {/* Indicador de digitação */}
                 {typingUsers.size > 0 && (
@@ -396,61 +412,13 @@ const Messages = () => {
                 <div ref={messagesEndRef} />
               </div>
 
-              {/* Input de mensagem */}
-              <div className={`${isMobile ? 'fixed bottom-0 left-0 right-0 z-50 bg-white shadow-up' : ''} p-4 border-t border-gray-200`}>
-                <div className="flex items-center space-x-2">
-                  <input
-                    type="text"
-                    value={newMessage}
-                    onChange={(e) => {
-                      setNewMessage(e.target.value)
-                      
-                      // Envia evento de digitação
-                      if (e.target.value.trim() && socket && selectedConversation) {
-                        socket.emit('typing-start', selectedConversation)
-                        
-                        // Limpa timeout anterior
-                        if (isTypingTimeout) {
-                          clearTimeout(isTypingTimeout)
-                        }
-                        
-                        // Para de digitar após 2 segundos sem atividade
-                        const timeout = setTimeout(() => {
-                          socket.emit('typing-stop', selectedConversation)
-                        }, 2000)
-                        
-                        setIsTypingTimeout(timeout)
-                      } else if (!e.target.value.trim() && socket && selectedConversation) {
-                        // Para de digitar quando campo fica vazio
-                        socket.emit('typing-stop', selectedConversation)
-                        if (isTypingTimeout) {
-                          clearTimeout(isTypingTimeout)
-                          setIsTypingTimeout(null)
-                        }
-                      }
-                    }}
-                    onKeyPress={(e) => {
-                      if (e.key === 'Enter') {
-                        sendMessage()
-                      }
-                    }}
-                    onFocus={() => {
-                      if (newMessage.trim()) {
-                        setIsTyping(true)
-                        setTimeout(() => setIsTyping(false), 3000)
-                      }
-                    }}
-                    placeholder="Digite sua mensagem..."
-                    className="flex-1 input-field transition-all duration-300 focus:shadow-lg"
-                  />
-                  <button
-                    onClick={sendMessage}
-                    disabled={!newMessage.trim()}
-                    className="p-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-300 hover:scale-110 hover:shadow-lg hover-glow"
-                  >
-                    <Send className="w-4 h-4 transition-transform duration-200 hover:rotate-12" />
-                  </button>
-                </div>
+              {/* Compositor com menu de anexos */}
+              <div className={isMobile ? 'fixed bottom-0 left-0 right-0 z-50 bg-white' : ''}>
+                <ChatComposer
+                  onSend={sendMessage}
+                  onDraftChange={handleDraftChange}
+                  placeholder="Digite sua mensagem..."
+                />
               </div>
             </>
           ) : (
@@ -468,6 +436,19 @@ const Messages = () => {
           )}
         </div>
       </div>
+      {viewingUrl && (
+        <MediaViewer image={viewingUrl} onClose={() => setViewingUrl(null)} />
+      )}
+
+      {viewing?.image && (
+        <MediaViewer
+          image={viewing.image}
+          isSticker={viewing.isSticker}
+          messageId={viewing.id}
+          scope="direct"
+          onClose={() => setViewing(null)}
+        />
+      )}
     </div>
   )
 }

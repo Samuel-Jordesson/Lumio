@@ -2,6 +2,8 @@ import { Routes, Route } from 'react-router-dom'
 import { AuthProvider } from './contexts/AuthContext'
 import { SocketProvider } from './contexts/SocketContext'
 import PrivateRoute from './components/PrivateRoute'
+import GlobalChat from './pages/GlobalChat'
+import Settings from './pages/Settings'
 import Layout from './components/Layout'
 import PWAInstallPrompt from './components/PWAInstallPrompt'
 import Login from './pages/Login'
@@ -27,6 +29,8 @@ function App() {
               <Route index element={<Feed />} />
               <Route path="profile/:username" element={<Profile />} />
               <Route path="messages" element={<Messages />} />
+              <Route path="chat" element={<GlobalChat />} />
+              <Route path="settings" element={<Settings />} />
               <Route path="explore" element={<Explore />} />
             </Route>
           </Routes>

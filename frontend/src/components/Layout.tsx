@@ -19,7 +19,7 @@ const Layout = () => {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+      <div className="min-h-screen bg-white flex items-center justify-center">
         <div className="flex flex-col items-center space-y-4">
           <img 
             src="/noBgColor.png" 
@@ -33,14 +33,18 @@ const Layout = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-white">
       {/* Desktop Layout */}
       {!isMobile && (
         <>
           <Header />
           <div className="flex">
             <Sidebar onNewPost={() => setShowCreatePost(true)} />
-            <main className="flex-1 ml-64 pt-20 p-6">
+            {/* O header tem altura fixa h-20 (80px); pt-24 = esses 80px mais
+                16px de respiro. Páginas que precisam encostar no header (o chat)
+                cancelam esse respiro com -mt-4. px/pb separados para não depender
+                da ordem entre `p-6` e `pt-*` no CSS gerado. */}
+            <main className="flex-1 ml-64 pt-24 px-6 pb-6">
               <Outlet />
             </main>
           </div>
@@ -51,14 +55,16 @@ const Layout = () => {
       {isMobile && (
         <>
           <MobileHeader />
-          <main className="pt-16 pb-20 px-4">
+          {/* Mesmo caso do desktop: o MobileHeader tem 69px e pt-16 (64px)
+              deixava o conteúdo passar por baixo dele. */}
+          <main className="pt-20 pb-20 px-4">
             <Outlet />
           </main>
           <MobileBottomNav onNewPost={() => setShowCreatePost(true)} />
         </>
       )}
 
-      {/* Modal de criar post (ambos layouts) */}
+
       {showCreatePost && (
         <CreatePost
           onClose={() => setShowCreatePost(false)}

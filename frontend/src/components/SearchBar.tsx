@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Search, User, X } from 'lucide-react'
 import { api } from '../services/api'
-import { getImageUrl } from '../utils/imageUtils'
+import Avatar from './Avatar'
 
 interface User {
   id: string
@@ -154,7 +154,7 @@ const SearchBar = ({
     <div ref={searchRef} className={`relative ${className}`}>
       {/* Input Field */}
       <div className="relative">
-        <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4 transition-colors duration-200" />
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4 pointer-events-none" />
         <input
           ref={inputRef}
           type="text"
@@ -163,14 +163,14 @@ const SearchBar = ({
           onChange={handleInputChange}
           onKeyDown={handleKeyDown}
           onFocus={() => searchTerm.length >= 2 && suggestions.length > 0 && setShowSuggestions(true)}
-          className="pl-10 pr-10 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all duration-200 focus:scale-105 w-full"
+          className="w-full pl-10 pr-10 py-2 text-sm bg-gray-50 border border-gray-200 rounded-lg placeholder:text-gray-400 focus:outline-none focus:bg-white focus:border-gray-400"
         />
         
         {/* Clear button */}
         {searchTerm && (
           <button
             onClick={clearSearch}
-            className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700"
           >
             <X className="w-4 h-4" />
           </button>
@@ -186,23 +186,19 @@ const SearchBar = ({
 
       {/* Suggestions Dropdown */}
       {showSuggestions && suggestions.length > 0 && (
-        <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-lg shadow-lg z-50 max-h-80 overflow-y-auto">
+        <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-lg shadow-sm z-50 max-h-80 overflow-y-auto">
           <div className="py-2">
             {suggestions.map((user, index) => (
               <div
                 key={user.id}
                 onClick={() => selectUser(user)}
-                className={`flex items-center space-x-3 px-4 py-3 hover:bg-gray-50 cursor-pointer transition-colors ${
+                className={`flex items-center space-x-3 px-4 py-3 hover:bg-gray-50 cursor-pointer ${
                   index === selectedIndex ? 'bg-primary-50' : ''
                 }`}
               >
                 {/* Avatar */}
                 <div className="flex-shrink-0">
-                  <img
-                    src={getImageUrl(user.avatar || '/default-avatar.png')}
-                    alt={user.name}
-                    className="w-10 h-10 rounded-full object-cover"
-                  />
+                  <Avatar name={user.name} src={user.avatar} size={40} />
                 </div>
                 
                 {/* User Info */}

@@ -8,6 +8,7 @@ import { useQueryClient } from 'react-query'
 interface EditProfileModalProps {
   currentName: string
   currentBio?: string
+  currentCover?: string | null
   onClose: () => void
   onSuccess: () => void
 }
@@ -16,9 +17,10 @@ interface ProfileForm {
   name: string
   bio?: string
   avatar?: FileList
+  coverImage?: FileList
 }
 
-const EditProfileModal: React.FC<EditProfileModalProps> = ({ currentName, currentBio, onClose, onSuccess }) => {
+const EditProfileModal: React.FC<EditProfileModalProps> = ({ currentName, currentBio, currentCover, onClose, onSuccess }) => {
   const { updateProfile, user } = useAuth()
   const queryClient = useQueryClient()
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<ProfileForm>({
@@ -28,30 +30,22 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({ currentName, curren
     }
   })
   const [preview, setPreview] = useState<string | null>(null)
+  const [coverPreview, setCoverPreview] = useState<string | null>(currentCover || null)
+  const [removeCover, setRemoveCover] = useState(false)
 
   const onSubmit = async (data: ProfileForm) => {
     try {
       const formData = new FormData()
       formData.append('name', data.name)
       formData.append('bio', data.bio || '')
-      const file = data.avatar?.[0]
-      
+      const avatarFile = data.avatar?.[0]
+      if (avatarFile) formData.append('avatar', avatarFile)
 
-      
-      if (file) {
-        formData.append('avatar', file)
-        console.log('File appended to FormData:', file.name, file.size, file.type)
-      } else {
-        console.log('No file to append')
-      }
-      
-      // Debug FormData
-      for (let pair of formData.entries()) {
-        console.log('FormData entry:', pair[0], pair[1])
-      }
+      const coverFile = data.coverImage?.[0]
+      if (coverFile) formData.append('coverImage', coverFile)
+      else if (removeCover) formData.append('removeCover', 'true')
 
-      const updatedUser = await updateProfile(formData as any)
-      console.log('Perfil atualizado:', updatedUser) // Debug
+      await updateProfile(formData as any)
       
       // Invalidar caches específicos do React Query
       if (user?.username) {
@@ -63,7 +57,6 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({ currentName, curren
       toast.success('Perfil atualizado com sucesso!')
       onSuccess()
     } catch (error: any) {
-      console.error('Erro ao atualizar perfil:', error) // Debug
       toast.error(error.response?.data?.message || 'Erro ao atualizar perfil')
     }
   }
@@ -99,6 +92,43 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({ currentName, curren
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                 />
                 {errors.bio && <p className="text-sm text-red-600 mt-1">{errors.bio.message}</p>}
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Capa</label>
+                <div className="h-28 w-full rounded-xl border border-gray-200 bg-gray-100 overflow-hidden mb-2">
+                  {coverPreview && (
+                    <img src={coverPreview} alt="Prévia da capa" className="w-full h-full object-cover" />
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <label className="px-3 py-2 bg-gray-100 hover:bg-gray-200 rounded-lg text-sm cursor-pointer">
+                    Selecionar capa
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      {...register('coverImage', {
+                        onChange: (e) => {
+                          const file = e.target.files?.[0]
+                          if (file) {
+                            setCoverPreview(URL.createObjectURL(file))
+                            setRemoveCover(false)
+                          }
+                        }
+                      })}
+                    />
+                  </label>
+                  {coverPreview && (
+                    <button
+                      type="button"
+                      onClick={() => { setCoverPreview(null); setRemoveCover(true) }}
+                      className="px-3 py-2 rounded-lg text-sm text-red-600 hover:bg-red-50"
+                    >
+                      Remover capa
+                    </button>
+                  )}
+                </div>
               </div>
 
               <div>

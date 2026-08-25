@@ -1,19 +1,21 @@
-import { useState } from 'react'
-import { useQuery } from 'react-query'
-import { Heart, MessageCircle, Share, MoreHorizontal, Image as ImageIcon } from 'lucide-react'
+import { useState, useEffect, useRef } from 'react'
+import { useInfiniteQuery, useQueryClient } from 'react-query'
+import { Heart, MessageCircle, Share, MoreHorizontal } from 'lucide-react'
 import { api } from '../services/api'
 import CreatePost from '../components/CreatePost'
-import PostImageGallery from '../components/PostImageGallery'
+import PostMedia from '../components/PostMedia'
 import PostComments from '../components/PostComments'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import useIsMobile from '../hooks/useIsMobile'
-import { getImageUrl } from '../utils/imageUtils'
+import Avatar from '../components/Avatar'
+import type { MediaItem } from '../components/MediaAttachment'
 
 interface Post {
   id: string
   content: string
   images?: string[]
+  media?: MediaItem[]
   author: {
     id: string
     name: string
@@ -26,26 +28,88 @@ interface Post {
   createdAt: string
 }
 
+interface PostPage {
+  posts: Post[]
+  hasMore: boolean
+  nextCursor: string | null
+}
+
+type Scope = 'all' | 'following'
+
 const Feed = () => {
   const [showCreatePost, setShowCreatePost] = useState(false)
   const [commentsPostId, setCommentsPostId] = useState<string | null>(null)
+  const [scope, setScope] = useState<Scope>('all')
   const { user } = useAuth()
   const isMobile = useIsMobile()
+  const queryClient = useQueryClient()
 
-  const { data: posts, isLoading, refetch } = useQuery<Post[]>(
-    'posts',
-    async () => {
-      const response = await api.get('/posts')
+  const {
+    data,
+    isLoading,
+    refetch,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage
+  } = useInfiniteQuery<PostPage>(
+    ['posts', scope],
+    async ({ pageParam }) => {
+      const response = await api.get('/posts', {
+        params: { scope, ...(pageParam ? { cursor: pageParam } : {}) }
+      })
       return response.data
+    },
+    {
+      getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined
     }
   )
 
+  const posts = data?.pages.flatMap((page) => page.posts)
+
+  // Carrega a próxima página quando a sentinela entra na viewport.
+  const sentinelRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    const sentinel = sentinelRef.current
+    if (!sentinel || !hasNextPage) return
+
+    const observer = new IntersectionObserver((entries) => {
+      if (entries[0].isIntersecting && !isFetchingNextPage) {
+        fetchNextPage()
+      }
+    }, { rootMargin: '400px' })
+
+    observer.observe(sentinel)
+    return () => observer.disconnect()
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage])
+
+  // Atualiza só o post afetado no cache. Um refetch aqui recarregaria todas as
+  // páginas já abertas — caro, já que as imagens vêm embutidas na resposta.
   const handleLike = async (postId: string) => {
+    const applyLike = (page: PostPage): PostPage => ({
+      ...page,
+      posts: page.posts.map((post) =>
+        post.id === postId
+          ? {
+              ...post,
+              isLiked: !post.isLiked,
+              likesCount: post.likesCount + (post.isLiked ? -1 : 1)
+            }
+          : post
+      )
+    })
+
+    const rollback = queryClient.getQueryData<typeof data>(['posts', scope])
+
+    queryClient.setQueryData<typeof data>(['posts', scope], (current) =>
+      current ? { ...current, pages: current.pages.map(applyLike) } : current
+    )
+
     try {
       await api.post(`/posts/${postId}/like`)
-      refetch()
     } catch (error) {
       console.error('Error liking post:', error)
+      queryClient.setQueryData(['posts', scope], rollback)
     }
   }
 
@@ -63,36 +127,25 @@ const Feed = () => {
     return date.toLocaleDateString('pt-BR')
   }
 
+
   if (isLoading) {
     return (
-      <div className={`${isMobile ? '' : 'max-w-2xl'} mx-auto`}>
-        <div className="space-y-3">
+      <div
+        className={`${isMobile ? '' : 'max-w-2xl border-x border-gray-200'} mx-auto -mt-4 -mb-6 min-h-screen bg-white`}
+      >
+        <div className="divide-y divide-gray-200">
           {[...Array(3)].map((_, i) => (
-            <div key={i} className={`${isMobile ? 'bg-white rounded-xl border border-gray-100 p-5 shadow-sm' : 'card-elevated'}`}>
-              {/* Header skeleton */}
-              <div className="flex items-center space-x-3 mb-4">
-                <div className="w-10 h-10 bg-gradient-to-r from-gray-200 to-gray-300 rounded-full"></div>
+            <div key={i} className="px-4 py-4 animate-pulse">
+              <div className="flex items-center space-x-3 mb-3">
+                <div className="w-10 h-10 bg-gray-200 rounded-full" />
                 <div className="flex-1">
-                  <div className="h-4 bg-gradient-to-r from-gray-200 to-gray-300 rounded-lg w-28 mb-2"></div>
-                  <div className="h-3 bg-gradient-to-r from-gray-200 to-gray-300 rounded-lg w-36"></div>
+                  <div className="h-4 bg-gray-200 rounded w-28 mb-2" />
+                  <div className="h-3 bg-gray-200 rounded w-36" />
                 </div>
               </div>
-              
-              {/* Content skeleton */}
-              <div className="space-y-3 mb-4">
-                <div className="h-4 bg-gradient-to-r from-gray-200 to-gray-300 rounded-lg"></div>
-                <div className="h-4 bg-gradient-to-r from-gray-200 to-gray-300 rounded-lg w-4/5"></div>
-                <div className="h-4 bg-gradient-to-r from-gray-200 to-gray-300 rounded-lg w-3/5"></div>
-              </div>
-              
-              {/* Actions skeleton */}
-              <div className="flex items-center space-x-8 pt-4 border-t border-gray-100">
-                {[...Array(3)].map((_, j) => (
-                  <div key={j} className="flex items-center space-x-2">
-                    <div className="w-9 h-9 bg-gradient-to-r from-gray-200 to-gray-300 rounded-full"></div>
-                    <div className="h-3 bg-gradient-to-r from-gray-200 to-gray-300 rounded w-8"></div>
-                  </div>
-                ))}
+              <div className="space-y-2">
+                <div className="h-4 bg-gray-200 rounded" />
+                <div className="h-4 bg-gray-200 rounded w-3/5" />
               </div>
             </div>
           ))}
@@ -102,41 +155,49 @@ const Feed = () => {
   }
 
   return (
-    <div className={`${isMobile ? '' : 'max-w-2xl'} mx-auto`}>
-      {/* Botão para criar post - apenas desktop */}
-      {!isMobile && (
-        <div className="mb-6">
+    <div
+      className={`${isMobile ? '' : 'max-w-2xl border-x border-gray-200'} mx-auto -mt-4 -mb-6 min-h-screen bg-white`}
+    >
+      {/* Abas — grudam no topo ao rolar, como no X. */}
+      <div className="sticky top-20 z-20 flex bg-white/90 backdrop-blur border-b border-gray-200">
+        {([
+          { key: 'all', label: 'Feed' },
+          { key: 'following', label: 'Seguindo' }
+        ] as const).map((tab) => (
           <button
-            onClick={() => setShowCreatePost(true)}
-            className="w-full card hover:shadow-md cursor-pointer text-left"
+            key={tab.key}
+            onClick={() => setScope(tab.key)}
+            className={`relative flex-1 py-4 text-body-sm hover:bg-gray-50 ${
+              scope === tab.key ? 'text-gray-900 font-semibold' : 'text-gray-500'
+            }`}
           >
-            <div className="flex items-center space-x-3">
-              <img
-                src={getImageUrl(user?.avatar || '/default-avatar.png')}
-                alt={user?.name || 'Avatar'}
-                className="w-10 h-10 rounded-full object-cover"
-              />
-              <span className="text-gray-500">O que você está pensando?</span>
-            </div>
+            {tab.label}
+            {scope === tab.key && (
+              <span className="absolute bottom-0 left-1/2 -translate-x-1/2 h-1 w-14 rounded-full bg-primary-600" />
+            )}
           </button>
-        </div>
+        ))}
+      </div>
+
+      {/* Compositor - apenas desktop */}
+      {!isMobile && (
+        <button
+          onClick={() => setShowCreatePost(true)}
+          className="w-full flex items-center gap-3 px-4 py-4 text-left border-b border-gray-200 hover:bg-gray-50"
+        >
+          <Avatar name={user?.name} src={user?.avatar} size={40} />
+          <span className="text-body-lg text-gray-500">O que você está pensando?</span>
+        </button>
       )}
 
       {/* Feed de posts */}
-      <div className={`${isMobile ? 'space-y-3' : 'space-y-6'}`}>
-        {posts?.map((post, index) => (
-          <article 
-            key={post.id} 
-            className={`${isMobile ? 'bg-white rounded-xl border border-gray-100 p-5 shadow-sm' : 'card-elevated'}`}
-          >
+      <div className="divide-y divide-gray-200">
+        {posts?.map((post) => (
+          <article key={post.id} className="px-4 py-4 hover:bg-gray-50">
             {/* Header do post */}
-            <div className="flex items-center justify-between mb-4">
-              <Link to={`/profile/${post.author.username}`} className="flex items-center space-x-3 hover:opacity-90">
-                <img
-                  src={getImageUrl(post.author.avatar || '/default-avatar.png')}
-                  alt={post.author.name}
-                  className="w-10 h-10 rounded-full object-cover"
-                />
+            <div className="flex items-center justify-between mb-3">
+              <Link to={`/profile/${post.author.username}`} className="flex items-center space-x-3">
+                <Avatar name={post.author.name} src={post.author.avatar} size={40} />
                 <div>
                   <p className="text-heading-xs text-gray-900">{post.author.name}</p>
                   <p className="text-caption">
@@ -144,56 +205,70 @@ const Feed = () => {
                   </p>
                 </div>
               </Link>
-              <button className="p-1 hover:bg-gray-100 rounded-full">
-                <MoreHorizontal className="w-4 h-4 text-gray-500" />
+              <button className="p-1 text-gray-400 hover:text-gray-700">
+                <MoreHorizontal className="w-4 h-4" />
               </button>
             </div>
 
             {/* Conteúdo do post */}
-            <div className="mb-4">
+            <div className="mb-3">
               <p className="text-body-md text-gray-900 whitespace-pre-wrap leading-relaxed">{post.content}</p>
-              <PostImageGallery images={post.images || []} />
+              <PostMedia media={post.media} images={post.images} />
             </div>
 
-            {/* Ações do post */}
-            <div className="flex items-center justify-between pt-4 border-t border-gray-100">
-              <div className="flex items-center space-x-8">
-                <button
-                  onClick={() => handleLike(post.id)}
-                  className={`group flex items-center space-x-2 ${
-                    post.isLiked ? 'text-red-500' : 'text-gray-500 hover:text-red-500'
-                  }`}
-                >
-                  <div className={`p-2 rounded-full ${
-                    post.isLiked ? 'bg-red-50' : 'group-hover:bg-red-50'
-                  }`}>
-                    <Heart className={`w-5 h-5 ${
-                      post.isLiked ? 'fill-current' : ''
-                    }`} />
-                  </div>
-                  <span className="text-body-sm font-medium">{post.likesCount}</span>
-                </button>
-                
-                <button 
-                  onClick={() => setCommentsPostId(post.id)}
-                  className="group flex items-center space-x-2 text-gray-500 hover:text-blue-500"
-                >
-                  <div className="p-2 rounded-full group-hover:bg-blue-50">
-                    <MessageCircle className="w-5 h-5" />
-                  </div>
-                  <span className="text-body-sm font-medium">{post.commentsCount}</span>
-                </button>
-                
-                <button className="group flex items-center space-x-2 text-gray-500 hover:text-green-500">
-                  <div className="p-2 rounded-full group-hover:bg-green-50">
-                    <Share className="w-5 h-5" />
-                  </div>
-                  <span className="text-body-sm font-medium">Compartilhar</span>
-                </button>
-              </div>
+            {/* Ações do post — só mudança de cor no hover, sem fundo nem
+                animação. O estado curtido é indicado pelo ícone preenchido. */}
+            <div className="flex items-center pt-1 space-x-6">
+              <button
+                onClick={() => handleLike(post.id)}
+                className={`flex items-center space-x-2 py-1 ${
+                  post.isLiked ? 'text-red-500' : 'text-gray-500 hover:text-red-500'
+                }`}
+              >
+                <Heart className={`w-5 h-5 ${post.isLiked ? 'fill-current' : ''}`} />
+                <span className="text-body-sm">{post.likesCount}</span>
+              </button>
+
+              <button
+                onClick={() => setCommentsPostId(post.id)}
+                className="flex items-center space-x-2 py-1 text-gray-500 hover:text-gray-900"
+              >
+                <MessageCircle className="w-5 h-5" />
+                <span className="text-body-sm">{post.commentsCount}</span>
+              </button>
+
+              <button className="flex items-center space-x-2 py-1 text-gray-500 hover:text-gray-900">
+                <Share className="w-5 h-5" />
+                <span className="text-body-sm">Compartilhar</span>
+              </button>
             </div>
           </article>
         ))}
+
+        {posts?.length === 0 && (
+          <div className="px-6 py-16 text-center">
+            {scope === 'following' ? (
+              <>
+                <p className="text-body-md text-gray-900 mb-1">Nada por aqui ainda</p>
+                <p className="text-body-sm text-gray-500">
+                  Siga outras pessoas para ver os posts delas nesta aba.
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="text-body-md text-gray-900 mb-1">Nenhum post ainda</p>
+                <p className="text-body-sm text-gray-500">Seja o primeiro a publicar algo.</p>
+              </>
+            )}
+          </div>
+        )}
+
+        {/* Sentinela do scroll infinito */}
+        <div ref={sentinelRef} className="h-1" />
+
+        {isFetchingNextPage && (
+          <p className="py-4 text-center text-body-sm text-gray-500">Carregando mais posts...</p>
+        )}
       </div>
 
       {/* Modal para criar post */}

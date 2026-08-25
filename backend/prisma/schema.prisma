@@ -14,6 +14,7 @@ model User {
   name                     String
   password                 String
   avatar                   String?
+  coverImage               String?                   // capa do perfil (data URL base64)
   bio                      String?
   pushSubscription         String?                   // JSON string da subscription
   createdAt                DateTime                  @default(now())
@@ -28,6 +29,9 @@ model User {
   posts                    Post[]
   notifications            Notification[]            @relation("UserNotifications")
   sentNotifications        Notification[]            @relation("NotificationSender")
+  globalMessages           GlobalMessage[]
+  stickers                 Sticker[]
+  chatRooms                ChatRoom[]
 
   @@map("users")
 }
@@ -35,7 +39,8 @@ model User {
 model Post {
   id        String    @id @default(cuid())
   content   String
-  images    String?
+  images    String?   // legado: array JSON de data URLs Base64
+  media     String?   // array JSON de { url, kind, mimeType, size, name }
   authorId  String
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -43,6 +48,8 @@ model Post {
   likes     Like[]
   author    User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
 
+  @@index([authorId, createdAt(sort: Desc)])
+  @@index([createdAt(sort: Desc)])
   @@map("posts")
 }
 
@@ -107,7 +114,10 @@ model ConversationParticipant {
 
 model Message {
   id             String       @id @default(cuid())
-  content        String
+  content        String       @default("")
+  image          String?      // legado: data URL Base64
+  media          String?      // JSON de { url, kind, mimeType, size, name }
+  isSticker      Boolean      @default(false)
   senderId       String
   receiverId     String
   conversationId String
@@ -116,6 +126,7 @@ model Message {
   receiver       User         @relation("ReceivedMessages", fields: [receiverId], references: [id], onDelete: Cascade)
   sender         User         @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
 
+  @@index([conversationId, createdAt(sort: Desc)])
   @@map("messages")
 }
 
@@ -131,5 +142,49 @@ model Notification {
   user      User     @relation("UserNotifications", fields: [userId], references: [id], onDelete: Cascade)
   sender    User     @relation("NotificationSender", fields: [senderId], references: [id], onDelete: Cascade)
 
+  @@index([userId, createdAt(sort: Desc)])
   @@map("notifications")
+}
+
+// Salas públicas de conversa. Qualquer pessoa lê e escreve em qualquer sala.
+model ChatRoom {
+  id          String          @id @default(cuid())
+  name        String          @unique
+  description String?
+  createdById String?
+  createdAt   DateTime        @default(now())
+  createdBy   User?           @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  messages    GlobalMessage[]
+
+  @@map("chat_rooms")
+}
+
+// Mensagem de uma sala pública.
+model GlobalMessage {
+  id        String   @id @default(cuid())
+  roomId    String
+  content   String   @default("")
+  image     String?  // legado: data URL Base64
+  media     String?  // JSON de { url, kind, mimeType, size, name }
+  isSticker Boolean  @default(false)
+  userId    String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  room      ChatRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@index([roomId, createdAt(sort: Desc)])
+  @@map("global_messages")
+}
+
+// Figurinhas do usuário. Enviar uma figurinha é enviar uma mensagem só com
+// imagem — por isso não há campo extra em Message/GlobalMessage.
+model Sticker {
+  id        String   @id @default(cuid())
+  image     String   // data URL base64
+  userId    String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("stickers")
 }

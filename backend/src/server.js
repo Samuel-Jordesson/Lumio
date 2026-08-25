@@ -7,56 +7,37 @@ const { createServer } = require('http');
 const { Server } = require('socket.io');
 const jwt = require('jsonwebtoken');
 const path = require('path');
-const { PrismaClient } = require('@prisma/client');
-require('dotenv').config();
+const prisma = require('./lib/prisma');
+const { validateEnv } = require('./lib/env');
+const { corsOptions, socketCorsOptions } = require('./lib/cors');
 
-const prisma = new PrismaClient();
+// Falha cedo se faltar DATABASE_URL/JWT_SECRET, antes de aceitar qualquer request.
+validateEnv();
 
 const app = express();
 const server = createServer(app);
-const io = new Server(server, {
-  cors: {
-    origin: [
-      "http://localhost:3000",
-      "https://localhost:3000", 
-      /^https:\/\/.*\.vercel\.app$/,
-      /^https:\/\/.*\.onrender\.com$/,
-      /^https:\/\/.*\.railway\.app$/,
-      "https://lumio-brown.vercel.app",
-      "https://frontend-lumio-az9k-en13h6lps-samueljordessons-projects.vercel.app",
-      "https://backend-lumio-production.up.railway.app",
-      "https://lumio-frontend.onrender.com"
-    ],
-    methods: ["GET", "POST"],
-    credentials: true
-  }
-});
+const io = new Server(server, { cors: socketCorsOptions });
 
 // Configure trust proxy for Railway
 app.set('trust proxy', 1);
 
-// Middleware - Configurar Helmet com CSP mais permissivo para desenvolvimento
 app.use(helmet({
   crossOriginResourcePolicy: { policy: "cross-origin" },
-  contentSecurityPolicy: false, // Desabilitar CSP temporariamente para debug
   crossOriginOpenerPolicy: { policy: "same-origin-allow-popups" },
-  crossOriginEmbedderPolicy: false
+  crossOriginEmbedderPolicy: false,
+  // A API só devolve JSON; um CSP restritivo aqui não atrapalha o frontend
+  // (que é servido pela Vercel) e protege as respostas de erro renderizadas.
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'none'"],
+      frameAncestors: ["'none'"],
+      baseUri: ["'none'"],
+      // /uploads ainda serve imagens legadas.
+      imgSrc: ["'self'", 'data:']
+    }
+  }
 }));
-app.use(cors({
-  origin: [
-    "http://localhost:3000",
-    "https://localhost:3000",
-    /^https:\/\/.*\.vercel\.app$/,
-    /^https:\/\/.*\.onrender\.com$/,
-    "https://lumio-brown.vercel.app",
-    "https://frontend-lumio-az9k-en13h6lps-samueljordessons-projects.vercel.app",
-    "https://backend-lumio-production.up.railway.app",
-    "https://lumio-frontend.onrender.com"
-  ],
-  credentials: true,
-  methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-  allowedHeaders: ["Content-Type", "Authorization", "Accept", "Accept-Language", "Content-Language"]
-}));
+app.use(cors(corsOptions));
 app.use(morgan('combined'));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
@@ -75,8 +56,43 @@ const limiter = rateLimit({
 });
 app.use('/api/', limiter);
 
-// Static files - Temporary compatibility for old uploads (will be removed when all images are Base64)
-app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
+// Login/registro são o alvo natural de força bruta, então levam um limite bem
+// mais apertado que o resto da API.
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skipSuccessfulRequests: true,
+  message: { message: 'Muitas tentativas. Tente novamente em alguns minutos.' }
+});
+app.use('/api/auth/login', authLimiter);
+app.use('/api/auth/register', authLimiter);
+
+// Anexos gravados em disco (lib/storage). O express.static já responde a
+// requisições Range, que é o que permite dar play e arrastar um vídeo sem
+// baixá-lo inteiro.
+const storage = require('./lib/storage');
+
+app.use('/uploads', express.static(storage.UPLOAD_ROOT, {
+  index: false,
+  // Nome do arquivo é um UUID: o conteúdo nunca muda, então pode cachear forte.
+  maxAge: '30d',
+  immutable: true,
+  setHeaders: (res, filePath) => {
+    // Impede o navegador de "adivinhar" um tipo diferente do declarado.
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+
+    const type = res.getHeader('Content-Type');
+    const baseType = typeof type === 'string' ? type.split(';')[0] : '';
+
+    // Só imagem, vídeo e áudio abrem embutidos. PDF, zip e documentos vão como
+    // download, para nunca serem interpretados como página nesta origem.
+    if (!storage.INLINE_TYPES.has(baseType)) {
+      res.setHeader('Content-Disposition', `attachment; filename="${path.basename(filePath)}"`);
+    }
+  }
+}));
 
 // Health check endpoint
 app.get('/api/health', async (req, res) => {
@@ -120,6 +136,18 @@ io.use((socket, next) => {
 // Socket.io connection handling
 io.on('connection', (socket) => {
   console.log('User connected:', socket.userId);
+
+  // Sala própria do usuário: permite excluí-lo de um broadcast (ele já tem a
+  // mensagem localmente) mesmo com várias abas abertas.
+  socket.join(`user:${socket.userId}`);
+
+  socket.on('join-global-chat', (roomId) => {
+    if (typeof roomId === 'string' && roomId) socket.join(`room:${roomId}`);
+  });
+
+  socket.on('leave-global-chat', (roomId) => {
+    if (typeof roomId === 'string' && roomId) socket.leave(`room:${roomId}`);
+  });
   
   socket.on('join-conversation', (conversationId) => {
     socket.join(conversationId);
@@ -160,6 +188,8 @@ app.use('/api/users', require('./routes/users'));
 app.use('/api/posts', require('./routes/posts'));
 app.use('/api/conversations', require('./routes/conversations'));
 app.use('/api/notifications', require('./routes/notifications'));
+app.use('/api/global-chat', require('./routes/globalChat'));
+app.use('/api/stickers', require('./routes/stickers'));
 
 // Error handling middleware
 app.use((err, req, res, next) => {

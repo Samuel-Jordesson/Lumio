@@ -1,11 +1,12 @@
 const express = require('express');
 const { body, validationResult } = require('express-validator');
-const { PrismaClient } = require('@prisma/client');
+const prisma = require('../lib/prisma');
 const auth = require('../middleware/auth');
 const upload = require('../middleware/upload');
+const { parsePagination, cursorArgs, splitPage, serializePosts, postInclude } = require('../lib/posts');
+const { userStatsSelect, serializeUsers } = require('../lib/users');
 
 const router = express.Router();
-const prisma = new PrismaClient();
 
 // IMPORTANTE: Rotas estáticas antes das rotas com :username
 // @route   GET /api/users/search
@@ -21,32 +22,18 @@ router.get('/search', auth, async (req, res) => {
     const users = await prisma.user.findMany({
       where: {
         OR: [
-          { name: { contains: q } },
-          { username: { contains: q } }
+          // mode: 'insensitive' é necessário no Postgres — sem ele, procurar
+          // "ana" não encontra "Ana".
+          { name: { contains: q, mode: 'insensitive' } },
+          { username: { contains: q, mode: 'insensitive' } }
         ],
         NOT: { id: req.user.id }
       },
-      select: { id: true, name: true, username: true, avatar: true, bio: true },
+      select: userStatsSelect,
       take: 10
     });
 
-    const usersWithStats = await Promise.all(
-      users.map(async (user) => {
-        const [followersCount, postsCount, isFollowing] = await Promise.all([
-          prisma.follow.count({ where: { followingId: user.id } }),
-          prisma.post.count({ where: { authorId: user.id } }),
-          prisma.follow.findUnique({
-            where: {
-              followerId_followingId: { followerId: req.user.id, followingId: user.id }
-            }
-          })
-        ]);
-
-        return { ...user, followersCount, postsCount, isFollowing: !!isFollowing };
-      })
-    );
-
-    res.json(usersWithStats);
+    res.json(await serializeUsers(users, req.user.id));
   } catch (error) {
     console.error('Search users error:', error);
     res.status(500).json({ message: 'Server error' });
@@ -62,28 +49,12 @@ router.get('/suggested', auth, async (req, res) => {
       where: {
         NOT: { id: req.user.id }
       },
-      select: { id: true, name: true, username: true, avatar: true, bio: true },
+      select: userStatsSelect,
       take: 20,
       orderBy: { createdAt: 'desc' }
     });
 
-    const usersWithStats = await Promise.all(
-      users.map(async (user) => {
-        const [followersCount, postsCount, isFollowing] = await Promise.all([
-          prisma.follow.count({ where: { followingId: user.id } }),
-          prisma.post.count({ where: { authorId: user.id } }),
-          prisma.follow.findUnique({
-            where: {
-              followerId_followingId: { followerId: req.user.id, followingId: user.id }
-            }
-          })
-        ]);
-
-        return { ...user, followersCount, postsCount, isFollowing: !!isFollowing };
-      })
-    );
-
-    res.json(usersWithStats);
+    res.json(await serializeUsers(users, req.user.id));
   } catch (error) {
     console.error('Get suggested users error:', error);
     res.status(500).json({ message: 'Server error' });
@@ -105,6 +76,7 @@ router.get('/:username', auth, async (req, res) => {
         username: true,
         email: true,
         avatar: true,
+        coverImage: true,
         bio: true,
         createdAt: true
       }
@@ -157,41 +129,22 @@ router.get('/:username/posts', auth, async (req, res) => {
       return res.status(404).json({ message: 'User not found' });
     }
 
-    const posts = await prisma.post.findMany({
+    const pagination = parsePagination(req.query);
+
+    const rows = await prisma.post.findMany({
       where: { authorId: user.id },
-      include: {
-        author: { select: { name: true, username: true, avatar: true } },
-        _count: { select: { likes: true, comments: true } }
-      },
-      orderBy: { createdAt: 'desc' }
+      include: postInclude,
+      orderBy: { createdAt: 'desc' },
+      ...cursorArgs(pagination)
     });
 
-    // Check if current user liked each post
-    const postsWithLikes = await Promise.all(
-      posts.map(async (post) => {
-        const isLiked = await prisma.like.findUnique({
-          where: {
-            userId_postId: {
-              userId: req.user.id,
-              postId: post.id
-            }
-          }
-        });
+    const { items, hasMore, nextCursor } = splitPage(rows, pagination.limit);
 
-        return {
-          id: post.id,
-          content: post.content,
-          images: post.images ? JSON.parse(post.images) : [],
-          author: post.author,
-          likesCount: post._count.likes,
-          commentsCount: post._count.comments,
-          isLiked: !!isLiked,
-          createdAt: post.createdAt
-        };
-      })
-    );
-
-    res.json(postsWithLikes);
+    res.json({
+      posts: await serializePosts(items, req.user.id),
+      hasMore,
+      nextCursor
+    });
   } catch (error) {
     console.error('Get user posts error:', error);
     res.status(500).json({ message: 'Server error' });
@@ -201,7 +154,10 @@ router.get('/:username/posts', auth, async (req, res) => {
 // @route   PUT /api/users/profile
 // @desc    Update user profile
 // @access  Private
-router.put('/profile', auth, upload.single('avatar'), [
+router.put('/profile', auth, upload.fields([
+  { name: 'avatar', maxCount: 1 },
+  { name: 'coverImage', maxCount: 1 }
+]), [
   body('name', 'Name is required').not().isEmpty(),
   body('bio').optional().isLength({ max: 500 })
 ], async (req, res) => {
@@ -212,23 +168,26 @@ router.put('/profile', auth, upload.single('avatar'), [
 
   try {
     const { name, bio } = req.body;
-    console.log('Update profile - Body:', { name, bio });
-    console.log('Update profile - File:', req.file);
-    
     const updateData = { name, bio };
-    if (req.file) {
-      // Convert avatar to Base64 for Render compatibility
-      const base64 = req.file.buffer.toString('base64');
-      updateData.avatar = `data:${req.file.mimetype};base64,${base64}`;
-      console.log('Avatar converted to Base64');
-    } else {
-      console.log('No file received in req.file');
+
+    // upload.fields agrupa por campo, então req.files.avatar é um array.
+    const toDataUrl = (file) => `data:${file.mimetype};base64,${file.buffer.toString('base64')}`;
+
+    if (req.files?.avatar?.[0]) {
+      updateData.avatar = toDataUrl(req.files.avatar[0]);
+    }
+    if (req.files?.coverImage?.[0]) {
+      updateData.coverImage = toDataUrl(req.files.coverImage[0]);
+    }
+    // Permite remover a capa mandando removeCover=true.
+    if (req.body.removeCover === 'true') {
+      updateData.coverImage = null;
     }
 
     const user = await prisma.user.update({
       where: { id: req.user.id },
       data: updateData,
-      select: { id: true, name: true, username: true, email: true, avatar: true, bio: true, createdAt: true }
+      select: { id: true, name: true, username: true, email: true, avatar: true, coverImage: true, bio: true, createdAt: true }
     });
 
     const [followersCount, followingCount, postsCount] = await Promise.all([

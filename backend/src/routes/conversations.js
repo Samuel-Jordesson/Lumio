@@ -1,41 +1,38 @@
 const express = require('express');
 const { body, validationResult } = require('express-validator');
-const { PrismaClient } = require('@prisma/client');
+const prisma = require('../lib/prisma');
 const auth = require('../middleware/auth');
+const { sendPushNotification } = require('../lib/push');
+const { mediaUpload } = require('../middleware/mediaUpload');
+const storage = require('../lib/storage');
 
 const router = express.Router();
-const prisma = new PrismaClient();
 
-// Função para enviar notificação push
-async function sendPushNotification(userId, notificationData) {
-  try {
-    // Buscar subscription do usuário
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { 
-        id: true, 
-        name: true,
-        pushSubscription: true 
-      }
-    });
-
-    if (!user || !user.pushSubscription) {
-      console.log(`User ${userId} has no push subscription`);
-      return;
-    }
-
-    // Aqui você implementaria o envio real da notificação push
-    // Por enquanto, vamos apenas logar
-    console.log(`Push notification for user ${userId}:`, notificationData);
-    
-    // TODO: Implementar envio real via web-push ou similar
-    // const webpush = require('web-push');
-    // await webpush.sendNotification(user.pushSubscription, JSON.stringify(notificationData));
-    
-  } catch (error) {
-    console.error('Error sending push notification:', error);
+// Resolve o anexo da mensagem: arquivo enviado agora (gravado em disco), ou uma
+// figurinha já existente do usuário (referenciada por id).
+const resolveAttachment = async (req) => {
+  if (req.file) {
+    const saved = await storage.save(req.file);
+    return { image: null, media: JSON.stringify(saved), isSticker: false };
   }
-}
+
+  if (req.body.stickerId) {
+    const sticker = await prisma.sticker.findFirst({
+      where: { id: req.body.stickerId, userId: req.user.id },
+      select: { image: true }
+    });
+    if (!sticker) {
+      const error = new Error('Figurinha não encontrada');
+      error.status = 404;
+      throw error;
+    }
+    return { image: sticker.image, media: null, isSticker: true };
+  }
+
+  return { image: null, media: null, isSticker: false };
+};
+
+
 
 // @route   GET /api/conversations
 // @desc    Get user conversations
@@ -143,6 +140,9 @@ router.get('/:id/messages', auth, async (req, res) => {
     res.json(messages.map(message => ({
       id: message.id,
       content: message.content,
+      image: message.image || null,
+      media: message.media ? JSON.parse(message.media) : null,
+      isSticker: message.isSticker,
       createdAt: message.createdAt,
       isFromMe: message.senderId === req.user.id
     })));
@@ -155,17 +155,25 @@ router.get('/:id/messages', auth, async (req, res) => {
 // @route   POST /api/conversations/:id/messages
 // @desc    Send a message
 // @access  Private
-router.post('/:id/messages', auth, [
-  body('content', 'Message content is required').not().isEmpty()
+router.post('/:id/messages', auth, mediaUpload('media', 1), [
+  body('content').optional().trim().isLength({ max: 500 })
+    .withMessage('A mensagem pode ter no máximo 500 caracteres')
 ], async (req, res) => {
   const errors = validationResult(req);
   if (!errors.isEmpty()) {
     return res.status(400).json({ message: errors.array()[0].msg });
   }
 
+  const content = (req.body.content || '').trim();
+
+  // Uma mensagem precisa ter texto ou anexo.
+  if (!content && !req.file && !req.body.stickerId) {
+    return res.status(400).json({ message: 'Escreva algo ou anexe uma imagem.' });
+  }
+
   try {
     const { id } = req.params;
-    const { content } = req.body;
+    const { image, media, isSticker } = await resolveAttachment(req);
 
     // Check if user is part of this conversation
     const conversation = await prisma.conversation.findFirst({
@@ -200,6 +208,9 @@ router.post('/:id/messages', auth, [
     const message = await prisma.message.create({
       data: {
         content,
+        image,
+        media,
+        isSticker,
         senderId: req.user.id,
         receiverId,
         conversationId: id
@@ -224,6 +235,9 @@ router.post('/:id/messages', auth, [
         io.to(id).emit('new-message', {
           id: message.id,
           content: message.content,
+          image: message.image || null,
+          media: message.media ? JSON.parse(message.media) : null,
+          isSticker: message.isSticker,
           createdAt: message.createdAt,
           senderId: req.user.id,  // Adiciona senderId para identificar quem enviou
           isFromMe: false  // O frontend vai ajustar baseado no senderId
@@ -239,7 +253,7 @@ router.post('/:id/messages', auth, [
     try {
       await sendPushNotification(receiverId, {
         title: `${req.user.name} enviou uma mensagem`,
-        body: content.length > 50 ? content.substring(0, 50) + '...' : content,
+        body: content ? (content.length > 50 ? content.substring(0, 50) + '...' : content) : '📷 Imagem',
         icon: '/Group 140.png',
         tag: `message-${id}`,
         data: {
@@ -256,10 +270,14 @@ router.post('/:id/messages', auth, [
     res.json({
       id: message.id,
       content: message.content,
+      image: message.image || null,
+      media: message.media ? JSON.parse(message.media) : null,
+      isSticker: message.isSticker,
       createdAt: message.createdAt,
       isFromMe: true
     });
   } catch (error) {
+    if (error.status) return res.status(error.status).json({ message: error.message });
     console.error('Send message error:', error);
     res.status(500).json({ message: 'Server error' });
   }

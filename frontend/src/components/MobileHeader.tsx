@@ -1,11 +1,11 @@
 import { useAuth } from '../contexts/AuthContext'
-import { Bell, Menu, X, Settings } from 'lucide-react'
+import { Menu, Settings } from 'lucide-react'
 import { useState } from 'react'
-import { getImageUrl } from '../utils/imageUtils'
+import { useNavigate } from 'react-router-dom'
 import SearchBar from './SearchBar'
 import Logo from './Logo'
 import NotificationBell from './NotificationBell'
-import SettingsModal from './SettingsModal'
+import Avatar from './Avatar'
 
 interface MobileHeaderProps {
   showSearch?: boolean
@@ -13,14 +13,14 @@ interface MobileHeaderProps {
   onMenuClick?: () => void
 }
 
-const MobileHeader: React.FC<MobileHeaderProps> = ({ 
-  showSearch = true, 
+const MobileHeader: React.FC<MobileHeaderProps> = ({
+  showSearch = true,
   title,
-  onMenuClick 
+  onMenuClick
 }) => {
   const { user, logout } = useAuth()
   const [showUserMenu, setShowUserMenu] = useState(false)
-  const [showSettings, setShowSettings] = useState(false)
+  const navigate = useNavigate()
 
   return (
     <header className="md:hidden fixed top-0 left-0 right-0 bg-white border-b border-gray-200 px-4 py-3 z-40 mobile-header">
@@ -33,11 +33,15 @@ const MobileHeader: React.FC<MobileHeaderProps> = ({
             </button>
           )}
           <div className="flex items-center">
-            <Logo 
-              size="md" 
-              variant="primary" 
-              className="hover:scale-110 transition-transform duration-300 cursor-pointer"
-            />
+            {title ? (
+              <h1 className="text-lg font-semibold text-gray-900">{title}</h1>
+            ) : (
+              <Logo
+                size="md"
+                variant="primary"
+                className="hover:scale-110 transition-transform duration-300 cursor-pointer"
+              />
+            )}
           </div>
         </div>
 
@@ -60,11 +64,7 @@ const MobileHeader: React.FC<MobileHeaderProps> = ({
               onClick={() => setShowUserMenu(!showUserMenu)}
               className="flex items-center space-x-2"
             >
-              <img
-                src={getImageUrl(user?.avatar || '/default-avatar.png')}
-                alt={user?.name}
-                className="w-8 h-8 rounded-full object-cover"
-              />
+              <Avatar name={user?.name} src={user?.avatar} size={32} />
             </button>
             
             {showUserMenu && (
@@ -85,7 +85,7 @@ const MobileHeader: React.FC<MobileHeaderProps> = ({
                   </button>
                   <button
                     onClick={() => {
-                      setShowSettings(true)
+                      navigate('/settings')
                       setShowUserMenu(false)
                     }}
                     className="w-full flex items-center space-x-2 text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
@@ -112,11 +112,6 @@ const MobileHeader: React.FC<MobileHeaderProps> = ({
           </div>
         </div>
       </div>
-
-      <SettingsModal 
-        isOpen={showSettings}
-        onClose={() => setShowSettings(false)}
-      />
     </header>
   )
 }
