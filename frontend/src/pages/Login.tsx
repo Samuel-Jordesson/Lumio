@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { Eye, EyeOff, Mail, Lock } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
-import GoogleLoginButton from '../components/GoogleLoginButton'
 import Logo from '../components/Logo'
 import useIsMobile from '../hooks/useIsMobile'
 
@@ -102,19 +101,6 @@ const Login = () => {
             >
               {isSubmitting ? 'Entrando...' : 'Entrar'}
             </button>
-          </div>
-
-          <div className="relative">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-gray-300 dark:border-gray-700" />
-            </div>
-            <div className="relative flex justify-center text-sm">
-              <span className="px-2 bg-gray-50 dark:bg-gray-800 text-gray-500 dark:text-gray-400">Ou continue com</span>
-            </div>
-          </div>
-
-          <div>
-            <GoogleLoginButton />
           </div>
 
           <div className="text-center">

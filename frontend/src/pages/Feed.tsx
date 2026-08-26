@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { useInfiniteQuery, useQueryClient } from 'react-query'
-import { Heart, MessageCircle, Share, MoreHorizontal } from 'lucide-react'
+import { Heart, MessageCircle, Share, MoreHorizontal, Trash2 } from 'lucide-react'
 import { api } from '../services/api'
 import CreatePost from '../components/CreatePost'
 import PostMedia from '../components/PostMedia'
@@ -9,6 +9,8 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import useIsMobile from '../hooks/useIsMobile'
 import Avatar from '../components/Avatar'
+import ConfirmDialog from '../components/ConfirmDialog'
+import toast from 'react-hot-toast'
 import type { MediaItem } from '../components/MediaAttachment'
 
 interface Post {
@@ -38,9 +40,10 @@ type Scope = 'all' | 'following'
 
 const Feed = () => {
   const [showCreatePost, setShowCreatePost] = useState(false)
+  const [postToRemove, setPostToRemove] = useState<Post | null>(null)
   const [commentsPostId, setCommentsPostId] = useState<string | null>(null)
   const [scope, setScope] = useState<Scope>('all')
-  const { user } = useAuth()
+  const { user, isAdmin } = useAuth()
   const isMobile = useIsMobile()
   const queryClient = useQueryClient()
 
@@ -204,9 +207,20 @@ const Feed = () => {
                   </p>
                 </div>
               </Link>
-              <button className="p-1 text-gray-400 dark:text-gray-500 hover:text-gray-700 dark:hover:text-gray-300">
-                <MoreHorizontal className="w-4 h-4" />
-              </button>
+              {isAdmin && post.author.id !== user?.id ? (
+                <button
+                  onClick={() => setPostToRemove(post)}
+                  title="Apagar publicação (moderação)"
+                  aria-label="Apagar publicação"
+                  className="p-1 text-gray-400 dark:text-gray-500 hover:text-red-600"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              ) : (
+                <button className="p-1 text-gray-400 dark:text-gray-500 hover:text-gray-700 dark:hover:text-gray-300">
+                  <MoreHorizontal className="w-4 h-4" />
+                </button>
+              )}
             </div>
 
             {/* Conteúdo do post */}
@@ -288,6 +302,31 @@ const Feed = () => {
           onClose={() => setCommentsPostId(null)}
         />
       )}
+
+      <ConfirmDialog
+        open={!!postToRemove}
+        title="Apagar publicação"
+        description={
+          postToRemove
+            ? `Apagar esta publicação de ${postToRemove.author.name}? A ação não pode ser desfeita.`
+            : ''
+        }
+        confirmText="Apagar"
+        onConfirm={async () => {
+          const target = postToRemove
+          setPostToRemove(null)
+          if (!target) return
+
+          try {
+            await api.delete(`/admin/posts/${target.id}`)
+            toast.success('Publicação apagada.')
+            refetch()
+          } catch (error: any) {
+            toast.error(error.response?.data?.message || 'Não foi possível apagar.')
+          }
+        }}
+        onClose={() => setPostToRemove(null)}
+      />
     </div>
   )
 }

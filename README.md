@@ -22,19 +22,67 @@ As chamadas de voz e vídeo usam **WebRTC**. O servidor só apresenta os partici
 
 ## Como criar uma conta
 
+O Lumio é **fechado por convite**. Não existe cadastro aberto: para criar uma conta é preciso ter um código gerado por um administrador.
+
 1. Abra o Lumio e clique em **Criar conta** (ou vá direto para `/register`).
-2. Preencha:
+2. Digite o **código de convite** que você recebeu, no formato `XXXX-XXXX-XXXX`. Pode colar com ou sem hífen, em maiúscula ou minúscula.
+3. Clique em **Verificar código**. Se estiver certo, aparece *"Código válido! Faça seu cadastro."* e o formulário se abre.
+4. Preencha:
    - **Nome** — como as pessoas vão te ver.
    - **Usuário** — seu identificador único, usado no endereço do seu perfil. Não pode repetir o de outra pessoa.
    - **Email** — precisa ser um email válido e ainda não cadastrado.
    - **Senha** — mínimo de **6 caracteres**.
-3. Clique em cadastrar. Você já entra logado, sem etapa de confirmação por email.
+5. Clique em cadastrar. Você já entra logado, sem etapa de confirmação por email.
 
-Também dá para entrar com **Google**, se o servidor estiver com o `GOOGLE_CLIENT_ID` configurado. Nesse caso a conta é criada automaticamente na primeira vez.
+Cada código serve para **uma única conta**. Depois de usado ele não funciona mais, nem se a conta criada por ele for apagada depois.
 
 Para entrar depois, use `/login` com email e senha. A sessão fica salva no navegador, então você não precisa logar toda vez.
 
-Se você criou a conta pelo Google, ela não tem senha. Para conseguir entrar também pelo formulário, defina uma senha em **Configurações > Conta**.
+---
+
+## Administração
+
+### Criar o primeiro administrador
+
+Como o cadastro exige convite, a primeira conta de admin precisa ser criada por fora — é ela que gera o primeiro convite:
+
+```bash
+cd backend
+npm run create-admin -- <email> <senha> [usuario] [nome]
+```
+
+Exemplo:
+
+```bash
+npm run create-admin -- admin@lumio.dev umaSenhaBoa admin "Administrador"
+```
+
+Se o email já existir, a conta é promovida a administrador e a senha é atualizada. Serve também para recuperar o acesso caso a senha do admin se perca.
+
+### O que o administrador vê
+
+Ao entrar, aparecem duas abas a mais no menu lateral, sob o título **Administração**:
+
+**Usuários** — lista todas as contas, com busca por nome, usuário ou email. Em cada pessoa há quatro ações:
+
+| Ação | O que faz |
+|---|---|
+| Tornar administrador | Dá acesso ao painel. Pode ser desfeito. |
+| Impedir de enviar mensagens | A pessoa continua usando o Lumio, mas não envia nada nas conversas privadas nem no chat geral. |
+| Bloquear acesso | A conta para de funcionar imediatamente, mesmo se a pessoa já estiver logada. |
+| Apagar usuário | Remove a conta e tudo que é dela. Não dá para desfazer. |
+
+**Convites** — o botão **Convidar** gera um código novo. A lista tem duas abas, *Disponíveis* e *Utilizados*; nos utilizados aparece quem entrou com cada código e quando. Um código ainda não usado pode ser copiado ou cancelado.
+
+O administrador também pode **apagar publicações de qualquer pessoa**: no feed, o ícone de lixeira aparece no canto dos posts alheios.
+
+### Proteções
+
+Algumas ações são recusadas de propósito, para evitar perder o acesso por engano:
+
+- O admin não altera nem apaga a própria conta pelo painel.
+- Uma conta de administrador não pode ser apagada direto: é preciso remover o cargo antes.
+- Cargo, bloqueio e silenciamento são conferidos no servidor a cada requisição, não gravados no token. Rebaixar ou bloquear alguém tem efeito imediato, sem esperar a sessão de sete dias expirar.
 
 ---
 
@@ -182,7 +230,6 @@ O servidor recusa iniciar se `DATABASE_URL` ou `JWT_SECRET` estiverem faltando, 
 Variáveis opcionais:
 
 - `CORS_ORIGINS` — endereços extras autorizados, separados por vírgula.
-- `GOOGLE_CLIENT_ID` — habilita o login com Google.
 
 ### 4. Preparar o banco
 
@@ -197,6 +244,15 @@ npx prisma migrate deploy
 ```bash
 # na raiz do projeto
 npm run dev
+```
+
+### 6. Criar o administrador
+
+Sem isso não é possível criar nenhuma conta, já que o cadastro exige convite:
+
+```bash
+cd backend
+npm run create-admin -- admin@lumio.dev umaSenhaBoa admin "Administrador"
 ```
 
 - Frontend: http://localhost:3000
@@ -216,7 +272,7 @@ cd frontend && npm run build    # build de produção
 
 | Tabela | Guarda |
 |---|---|
-| `users` | contas, perfil, tema escolhido, inscrição de notificação push |
+| `users` | contas, perfil, cargo, bloqueios, tema escolhido, inscrição de notificação push |
 | `posts` | publicações e suas mídias |
 | `likes` | curtidas |
 | `comments` | comentários |
@@ -228,6 +284,7 @@ cd frontend && npm run build    # build de produção
 | `stickers` | figurinhas |
 | `notifications` | notificações |
 | `conversation_participants` | quem participa de cada conversa |
+| `invite_codes` | convites gerados, usados e disponíveis |
 
 ---
 
@@ -235,9 +292,9 @@ cd frontend && npm run build    # build de produção
 
 ### Autenticação
 
-- `POST /api/auth/register` — criar conta
+- `POST /api/auth/verify-invite` — conferir um código de convite
+- `POST /api/auth/register` — criar conta (exige convite)
 - `POST /api/auth/login` — entrar
-- `POST /api/auth/google` — entrar com Google
 - `GET /api/auth/me` — dados de quem está logado
 
 ### Usuários
@@ -270,6 +327,18 @@ cd frontend && npm run build    # build de produção
 - `GET /api/global-chat/rooms/:roomId/messages` — mensagens da sala
 - `POST /api/global-chat/rooms/:roomId/messages` — enviar na sala
 
+### Administração
+
+Todas exigem uma conta com papel de administrador.
+
+- `GET /api/admin/users` — listar contas
+- `PATCH /api/admin/users/:id` — mudar cargo, bloqueio ou permissão de mensagem
+- `DELETE /api/admin/users/:id` — apagar conta
+- `GET /api/admin/invites` — listar convites
+- `POST /api/admin/invites` — gerar convite
+- `DELETE /api/admin/invites/:id` — cancelar convite não usado
+- `DELETE /api/admin/posts/:id` — apagar publicação de qualquer pessoa
+
 ### Outros
 
 - `GET /api/notifications` — notificações
@@ -282,6 +351,8 @@ O feed usa paginação por cursor, e não por número de página: cada resposta 
 
 ## Segurança
 
+- Cadastro fechado por convite, com código gerado por CSPRNG. O código é consumido na mesma transação que cria a conta, então dois cadastros simultâneos com o mesmo código não passam os dois.
+- Cargo e bloqueios lidos do banco a cada requisição, nunca do token.
 - Senhas guardadas como hash bcrypt, nunca em texto puro.
 - Autenticação por JWT.
 - Rate limiting nas rotas da API, mais restrito no login e no cadastro.

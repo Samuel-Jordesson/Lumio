@@ -1,5 +1,5 @@
 import { NavLink, Link } from 'react-router-dom'
-import { Home, User, MessageCircle, Compass, Plus, Globe, Settings, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { Home, User, MessageCircle, Compass, Plus, Globe, Settings, PanelLeftClose, PanelLeftOpen, Users, Ticket } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import Logo from './Logo'
 
@@ -10,7 +10,7 @@ interface SidebarProps {
 }
 
 const Sidebar: React.FC<SidebarProps> = ({ onNewPost, collapsed, onToggleCollapsed }) => {
-  const { user } = useAuth()
+  const { user, isAdmin } = useAuth()
 
   const navItems = [
     { path: '/', icon: Home, label: 'Início' },
@@ -19,6 +19,13 @@ const Sidebar: React.FC<SidebarProps> = ({ onNewPost, collapsed, onToggleCollaps
     { path: '/chat', icon: Globe, label: 'Chat geral' },
     { path: `/profile/${user?.username}`, icon: User, label: 'Perfil' },
     { path: '/settings', icon: Settings, label: 'Configurações' },
+  ]
+
+  // Abas que só existem para administradores. A separação visual deixa claro
+  // que são ferramentas de moderação, não navegação comum.
+  const adminItems = [
+    { path: '/admin/usuarios', icon: Users, label: 'Usuários' },
+    { path: '/admin/convites', icon: Ticket, label: 'Convites' },
   ]
 
   // A sidebar vai do topo ao rodapé (z-40, acima do header) e carrega a logo,
@@ -71,6 +78,38 @@ const Sidebar: React.FC<SidebarProps> = ({ onNewPost, collapsed, onToggleCollaps
             </NavLink>
           ))}
         </nav>
+
+        {isAdmin && (
+          <>
+            <div className="my-3 border-t border-gray-200 dark:border-gray-800" />
+            {!collapsed && (
+              <p className="px-3 pb-1 text-caption uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                Administração
+              </p>
+            )}
+            <nav className="space-y-1">
+              {adminItems.map((item) => (
+                <NavLink
+                  key={item.path}
+                  to={item.path}
+                  title={collapsed ? item.label : undefined}
+                  className={({ isActive }) =>
+                    `flex items-center gap-4 py-3 rounded-xl text-xl text-gray-900 dark:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-800 ${
+                      collapsed ? 'justify-center px-0' : 'pl-3 pr-6'
+                    } ${isActive ? 'font-bold' : 'font-normal'}`
+                  }
+                >
+                  {({ isActive }) => (
+                    <>
+                      <item.icon className="w-6 h-6 shrink-0" strokeWidth={isActive ? 2.5 : 1.75} />
+                      {!collapsed && <span>{item.label}</span>}
+                    </>
+                  )}
+                </NavLink>
+              ))}
+            </nav>
+          </>
+        )}
 
         <button
           onClick={onNewPost}

@@ -4,12 +4,47 @@ const jwt = require('jsonwebtoken');
 const { body, validationResult } = require('express-validator');
 const prisma = require('../lib/prisma');
 const auth = require('../middleware/auth');
-const { OAuth2Client } = require('google-auth-library');
+const { normalizeCode } = require('../lib/invites');
 
 const router = express.Router();
 
-// Google OAuth2 Client
-const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
+// @route   POST /api/auth/verify-invite
+// @desc    Confere se um código de convite existe e ainda não foi usado
+// @access  Public
+router.post('/verify-invite', async (req, res) => {
+  const code = normalizeCode(req.body?.code);
+
+  if (!code) {
+    return res.status(400).json({ valid: false, message: 'Código inválido.' });
+  }
+
+  try {
+    const invite = await prisma.inviteCode.findUnique({
+      where: { code },
+      select: { usedAt: true }
+    });
+
+    if (!invite) {
+      return res.status(400).json({ valid: false, message: 'Código de convite não encontrado.' });
+    }
+
+    // A disponibilidade é decidida por `usedAt`, não por `usedById`. Se a conta
+    // criada pelo convite for apagada depois, o vínculo com o usuário some, mas
+    // a data fica — e o código continua queimado, como deve ser.
+    if (invite.usedAt) {
+      return res.status(400).json({ valid: false, message: 'Este convite já foi utilizado.' });
+    }
+
+    // Só confirma. O código é realmente consumido no cadastro — entre uma coisa
+    // e outra alguém pode usá-lo, e é lá que isso é tratado.
+    // Devolve a forma canônica para a tela exibir o código formatado, em vez
+    // do que a pessoa digitou.
+    res.json({ valid: true, code, message: 'Código válido! Faça seu cadastro.' });
+  } catch (error) {
+    console.error('Verify invite error:', error);
+    res.status(500).json({ valid: false, message: 'Erro ao verificar o convite.' });
+  }
+});
 
 // @route   POST /api/auth/register
 // @desc    Register user
@@ -18,7 +53,8 @@ router.post('/register', [
   body('name', 'Name is required').not().isEmpty(),
   body('username', 'Username is required').not().isEmpty(),
   body('email', 'Please include a valid email').isEmail(),
-  body('password', 'Please enter a password with 6 or more characters').isLength({ min: 6 })
+  body('password', 'Please enter a password with 6 or more characters').isLength({ min: 6 }),
+  body('inviteCode', 'O código de convite é obrigatório').not().isEmpty()
 ], async (req, res) => {
   const errors = validationResult(req);
   if (!errors.isEmpty()) {
@@ -26,6 +62,11 @@ router.post('/register', [
   }
 
   const { name, username, email, password } = req.body;
+  const inviteCode = normalizeCode(req.body.inviteCode);
+
+  if (!inviteCode) {
+    return res.status(400).json({ message: 'Código de convite inválido.' });
+  }
 
   try {
     // Check if user already exists
@@ -48,25 +89,54 @@ router.post('/register', [
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(password, salt);
 
-    // Create user
-    const user = await prisma.user.create({
-      data: {
-        name,
-        username,
-        email,
-        password: hashedPassword
-      },
-      select: {
-        id: true,
-        name: true,
-        username: true,
-        email: true,
-        avatar: true,
-        theme: true,
-        bio: true,
-        createdAt: true
+    // Criar a conta e consumir o convite na MESMA transação.
+    //
+    // Se fossem dois passos soltos, dois cadastros simultâneos com o mesmo
+    // código poderiam checar "não usado" ao mesmo tempo e ambos passar. Aqui o
+    // `updateMany` com `usedAt: null` só afeta uma linha: quem perder a
+    // corrida recebe count 0, lança, e a criação da conta é desfeita junto.
+    let user;
+    try {
+      user = await prisma.$transaction(async (tx) => {
+        const created = await tx.user.create({
+          data: {
+            name,
+            username,
+            email,
+            password: hashedPassword
+          },
+          select: {
+            id: true,
+            name: true,
+            username: true,
+            email: true,
+            avatar: true,
+            theme: true,
+            bio: true,
+            role: true,
+            createdAt: true
+          }
+        });
+
+        const claimed = await tx.inviteCode.updateMany({
+          where: { code: inviteCode, usedAt: null },
+          data: { usedById: created.id, usedAt: new Date() }
+        });
+
+        if (claimed.count === 0) {
+          throw new Error('INVITE_UNAVAILABLE');
+        }
+
+        return created;
+      });
+    } catch (error) {
+      if (error.message === 'INVITE_UNAVAILABLE') {
+        return res.status(400).json({
+          message: 'Este convite não existe ou já foi utilizado.'
+        });
       }
-    });
+      throw error;
+    }
 
     // Create JWT token
     const payload = {
@@ -117,6 +187,7 @@ router.post('/login', [
         avatar: true,
         theme: true,
         bio: true,
+        role: true,
         createdAt: true
       }
     });
@@ -125,12 +196,6 @@ router.post('/login', [
       return res.status(400).json({ message: 'Invalid credentials' });
     }
 
-    // Check if user registered with Google (empty password)
-    if (!user.password || user.password === '') {
-      return res.status(400).json({ 
-        message: 'This account was created with Google. Please use Google Sign-In to login.' 
-      });
-    }
 
     // Check password
     const isMatch = await bcrypt.compare(password, user.password);
@@ -197,94 +262,6 @@ router.get('/me', auth, async (req, res) => {
   } catch (error) {
     console.error('Get user error:', error);
     res.status(500).json({ message: 'Server error' });
-  }
-});
-
-// @route   POST /api/auth/google
-// @desc    Google OAuth login
-// @access  Public
-router.post('/google', async (req, res) => {
-  try {
-    const { token } = req.body;
-    console.log('Received Google login request with token:', token ? 'present' : 'missing');
-
-    if (!token) {
-      return res.status(400).json({ message: 'Token do Google é obrigatório' });
-    }
-
-    // Verificar o token do Google
-    const ticket = await client.verifyIdToken({
-      idToken: token,
-      audience: process.env.GOOGLE_CLIENT_ID
-    });
-
-    const payload = ticket.getPayload();
-    const { sub: googleId, email, name, picture } = payload;
-    console.log('Google token verified successfully for user:', email);
-
-    // Verificar se o usuário já existe pelo email
-    let user = await prisma.user.findUnique({
-      where: { email }
-    });
-
-    if (!user) {
-      // Criar novo usuário se não existir
-      const username = email.split('@')[0] + Math.random().toString(36).substring(2, 6);
-      
-      user = await prisma.user.create({
-        data: {
-          email,
-          name,
-          username,
-          password: '', // Senha vazia para login com Google
-          avatar: picture,
-          bio: `Usuário registrado via Google`
-        }
-      });
-    } else {
-      // Atualizar avatar se veio do Google e não tem
-      if (picture && !user.avatar) {
-        user = await prisma.user.update({
-          where: { id: user.id },
-          data: { avatar: picture }
-        });
-      }
-    }
-
-    // Obter estatísticas do usuário
-    const [followersCount, followingCount, postsCount] = await Promise.all([
-      prisma.follow.count({ where: { followingId: user.id } }),
-      prisma.follow.count({ where: { followerId: user.id } }),
-      prisma.post.count({ where: { authorId: user.id } })
-    ]);
-
-    // Criar JWT token
-    const jwtPayload = {
-      userId: user.id
-    };
-
-    const jwtToken = jwt.sign(jwtPayload, process.env.JWT_SECRET, { expiresIn: '7d' });
-
-    const { password: _, ...userWithoutPassword } = user;
-
-    res.json({
-      token: jwtToken,
-      user: {
-        ...userWithoutPassword,
-        followersCount,
-        followingCount,
-        postsCount
-      }
-    });
-  } catch (error) {
-    console.error('Google login error:', error);
-    if (error.message && error.message.includes('Token used too early')) {
-      res.status(400).json({ message: 'Token do Google inválido ou expirado' });
-    } else if (error.message && error.message.includes('Invalid token')) {
-      res.status(400).json({ message: 'Token do Google inválido' });
-    } else {
-      res.status(500).json({ message: 'Erro no login com Google: ' + error.message });
-    }
   }
 });
 

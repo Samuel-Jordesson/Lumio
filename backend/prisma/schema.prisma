@@ -19,6 +19,9 @@ model User {
   bio                      String?
   website                  String?                   // link do perfil (só http/https)
   pushSubscription         String?                   // JSON string da subscription
+  role                     String                    @default("user") // "user" | "admin"
+  isBanned                 Boolean                   @default(false)  // bloqueado: não consegue entrar
+  canMessage               Boolean                   @default(true)   // pode enviar mensagens
   createdAt                DateTime                  @default(now())
   updatedAt                DateTime                  @updatedAt
   comments                 Comment[]
@@ -34,8 +37,30 @@ model User {
   globalMessages           GlobalMessage[]
   stickers                 Sticker[]
   chatRooms                ChatRoom[]
+  invitesCreated           InviteCode[]              @relation("InviteCreator")
+  inviteUsed               InviteCode?               @relation("InviteRedeemer")
 
   @@map("users")
+}
+
+// Convite de cadastro. Sem um código válido não é possível criar conta.
+//
+// O vínculo com quem usou é 1-para-1 (`usedById` é único): isso deixa o próprio
+// banco garantir que um código não sirva para duas contas, mesmo que dois
+// cadastros cheguem no mesmo instante.
+model InviteCode {
+  id          String    @id @default(cuid())
+  code        String    @unique
+  note        String?   // para quem o admin gerou, opcional
+  createdById String
+  createdBy   User      @relation("InviteCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  usedById    String?   @unique
+  usedBy      User?     @relation("InviteRedeemer", fields: [usedById], references: [id], onDelete: SetNull)
+  usedAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([createdAt(sort: Desc)])
+  @@map("invite_codes")
 }
 
 model Post {

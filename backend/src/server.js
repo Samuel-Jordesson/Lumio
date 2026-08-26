@@ -196,6 +196,7 @@ app.use('/api/conversations', require('./routes/conversations'));
 app.use('/api/notifications', require('./routes/notifications'));
 app.use('/api/global-chat', require('./routes/globalChat'));
 app.use('/api/stickers', require('./routes/stickers'));
+app.use('/api/admin', require('./routes/admin'));
 
 // Error handling middleware
 app.use((err, req, res, next) => {

@@ -2,6 +2,7 @@ const express = require('express');
 const { body, validationResult } = require('express-validator');
 const prisma = require('../lib/prisma');
 const auth = require('../middleware/auth');
+const requireCanMessage = require('../middleware/canMessage');
 const { sendPushNotification } = require('../lib/push');
 const { mediaUpload } = require('../middleware/mediaUpload');
 const storage = require('../lib/storage');
@@ -155,7 +156,7 @@ router.get('/:id/messages', auth, async (req, res) => {
 // @route   POST /api/conversations/:id/messages
 // @desc    Send a message
 // @access  Private
-router.post('/:id/messages', auth, mediaUpload('media', 1), [
+router.post('/:id/messages', auth, requireCanMessage, mediaUpload('media', 1), [
   body('content').optional().trim().isLength({ max: 500 })
     .withMessage('A mensagem pode ter no máximo 500 caracteres')
 ], async (req, res) => {

@@ -23,7 +23,7 @@ const allowedOrigins = [...STATIC_ORIGINS, ...envOrigins, ...ORIGIN_PATTERNS];
 const corsOptions = {
   origin: allowedOrigins,
   credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'Accept', 'Accept-Language', 'Content-Language']
 };
 

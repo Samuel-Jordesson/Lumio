@@ -11,6 +11,7 @@ interface User {
   avatar?: string
   bio?: string
   theme?: 'light' | 'dark'
+  role?: 'user' | 'admin'
   followersCount: number
   followingCount: number
   postsCount: number
@@ -20,7 +21,8 @@ interface AuthContextType {
   user: User | null
   isAuthenticated: boolean
   isLoading: boolean
-  login: (emailOrToken: string, password?: string, userData?: User) => Promise<void>
+  login: (email: string, password: string) => Promise<void>
+  isAdmin: boolean
   register: (userData: RegisterData) => Promise<void>
   logout: () => void
   updateProfile: (data: any) => Promise<void>
@@ -31,6 +33,7 @@ interface RegisterData {
   email: string
   password: string
   name: string
+  inviteCode: string
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
@@ -77,44 +80,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }
 
-  const login = async (emailOrToken: string, password?: string, userData?: User) => {
+  const login = async (email: string, password: string) => {
     try {
-      console.log('🚀 Iniciando login...', { hasPassword: !!password, hasUserData: !!userData })
-      let token: string
-      let user: User
+      const response = await api.post('/auth/login', { email, password })
+      const { token, user } = response.data
 
-      if (password) {
-        // Login tradicional com email e senha
-        console.log('📧 Login tradicional com email/senha')
-        const response = await api.post('/auth/login', { email: emailOrToken, password })
-        token = response.data.token
-        user = response.data.user
-        toast.success('Login realizado com sucesso!')
-      } else if (userData) {
-        // Login com Google (token já está no emailOrToken, userData já vem pronta)
-        console.log('🔑 Login com Google')
-        token = emailOrToken
-        user = userData
-        // Toast já é exibido no GoogleLoginButton
-      } else {
-        throw new Error('Parâmetros inválidos para login')
-      }
-      
-      console.log('💾 Salvando token e dados do usuário...')
       localStorage.setItem('token', token)
       api.defaults.headers.common['Authorization'] = `Bearer ${token}`
-      
+
       setUser(user)
       setIsAuthenticated(true)
-      
-      console.log('🏠 Redirecionando para home...')
+      toast.success('Login realizado com sucesso!')
       navigate('/')
     } catch (error: any) {
-      console.log('❌ Erro no login:', error)
-      if (password) {
-        // Só mostra toast de erro para login tradicional
-        toast.error(error.response?.data?.message || 'Erro ao fazer login')
-      }
+      toast.error(error.response?.data?.message || 'Erro ao fazer login')
       throw error
     }
   }
@@ -167,6 +146,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     <AuthContext.Provider value={{
       user,
       isAuthenticated,
+      isAdmin: user?.role === 'admin',
       isLoading,
       login,
       register,

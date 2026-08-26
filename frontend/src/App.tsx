@@ -7,6 +7,7 @@ import { VoiceRoomProvider } from './contexts/VoiceRoomContext'
 import CallOverlay from './components/CallOverlay'
 import VoiceRoomPanel from './components/VoiceRoomPanel'
 import PrivateRoute from './components/PrivateRoute'
+import AdminRoute from './components/AdminRoute'
 import GlobalChat from './pages/GlobalChat'
 import Settings from './pages/Settings'
 import Layout from './components/Layout'
@@ -17,6 +18,8 @@ import Feed from './pages/Feed'
 import Profile from './pages/Profile'
 import Messages from './pages/Messages'
 import Explore from './pages/Explore'
+import AdminUsers from './pages/AdminUsers'
+import AdminInvites from './pages/AdminInvites'
 import ErrorBoundary from './components/ErrorBoundary'
 
 function App() {
@@ -40,6 +43,8 @@ function App() {
               <Route path="chat" element={<GlobalChat />} />
               <Route path="settings" element={<Settings />} />
               <Route path="explore" element={<Explore />} />
+              <Route path="admin/usuarios" element={<AdminRoute><AdminUsers /></AdminRoute>} />
+              <Route path="admin/convites" element={<AdminRoute><AdminInvites /></AdminRoute>} />
             </Route>
           </Routes>
           
