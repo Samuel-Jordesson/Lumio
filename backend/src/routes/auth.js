@@ -62,6 +62,7 @@ router.post('/register', [
         username: true,
         email: true,
         avatar: true,
+        theme: true,
         bio: true,
         createdAt: true
       }
@@ -114,6 +115,7 @@ router.post('/login', [
         email: true,
         password: true,
         avatar: true,
+        theme: true,
         bio: true,
         createdAt: true
       }

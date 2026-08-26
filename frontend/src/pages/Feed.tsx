@@ -131,21 +131,21 @@ const Feed = () => {
   if (isLoading) {
     return (
       <div
-        className={`${isMobile ? '' : 'max-w-2xl border-x border-gray-200'} mx-auto -mt-4 -mb-6 min-h-screen bg-white`}
+        className={`${isMobile ? '' : 'max-w-2xl border-x border-gray-200 dark:border-gray-800'} mx-auto -mt-4 -mb-6 min-h-screen bg-white dark:bg-gray-900`}
       >
-        <div className="divide-y divide-gray-200">
+        <div className="divide-y divide-gray-200 dark:divide-gray-800">
           {[...Array(3)].map((_, i) => (
             <div key={i} className="px-4 py-4 animate-pulse">
               <div className="flex items-center space-x-3 mb-3">
-                <div className="w-10 h-10 bg-gray-200 rounded-full" />
+                <div className="w-10 h-10 bg-gray-200 dark:bg-gray-700 rounded-full" />
                 <div className="flex-1">
-                  <div className="h-4 bg-gray-200 rounded w-28 mb-2" />
-                  <div className="h-3 bg-gray-200 rounded w-36" />
+                  <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded w-28 mb-2" />
+                  <div className="h-3 bg-gray-200 dark:bg-gray-700 rounded w-36" />
                 </div>
               </div>
               <div className="space-y-2">
-                <div className="h-4 bg-gray-200 rounded" />
-                <div className="h-4 bg-gray-200 rounded w-3/5" />
+                <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded" />
+                <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded w-3/5" />
               </div>
             </div>
           ))}
@@ -156,10 +156,10 @@ const Feed = () => {
 
   return (
     <div
-      className={`${isMobile ? '' : 'max-w-2xl border-x border-gray-200'} mx-auto -mt-4 -mb-6 min-h-screen bg-white`}
+      className={`${isMobile ? '' : 'max-w-2xl border-x border-gray-200 dark:border-gray-800'} mx-auto -mt-4 -mb-6 min-h-screen bg-white dark:bg-gray-900`}
     >
       {/* Abas — grudam no topo ao rolar, como no X. */}
-      <div className="sticky top-20 z-20 flex bg-white/90 backdrop-blur border-b border-gray-200">
+      <div className={`sticky ${isMobile ? 'top-16' : 'top-20'} z-20 flex bg-white/90 dark:bg-gray-900/90 backdrop-blur border-b border-gray-200 dark:border-gray-800`}>
         {([
           { key: 'all', label: 'Feed' },
           { key: 'following', label: 'Seguindo' }
@@ -167,8 +167,8 @@ const Feed = () => {
           <button
             key={tab.key}
             onClick={() => setScope(tab.key)}
-            className={`relative flex-1 py-4 text-body-sm hover:bg-gray-50 ${
-              scope === tab.key ? 'text-gray-900 font-semibold' : 'text-gray-500'
+            className={`relative flex-1 py-4 text-body-sm hover:bg-gray-50 dark:hover:bg-gray-800 ${
+              scope === tab.key ? 'text-gray-900 dark:text-gray-100 font-semibold' : 'text-gray-500 dark:text-gray-400'
             }`}
           >
             {tab.label}
@@ -179,40 +179,39 @@ const Feed = () => {
         ))}
       </div>
 
-      {/* Compositor - apenas desktop */}
-      {!isMobile && (
-        <button
-          onClick={() => setShowCreatePost(true)}
-          className="w-full flex items-center gap-3 px-4 py-4 text-left border-b border-gray-200 hover:bg-gray-50"
-        >
-          <Avatar name={user?.name} src={user?.avatar} size={40} />
-          <span className="text-body-lg text-gray-500">O que você está pensando?</span>
-        </button>
-      )}
+      {/* Compositor: também no celular, já que o botão de post saiu da barra
+          inferior. */}
+      <button
+        onClick={() => setShowCreatePost(true)}
+        className="w-full flex items-center gap-3 px-4 py-4 text-left border-b border-gray-200 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800"
+      >
+        <Avatar name={user?.name} src={user?.avatar} size={40} />
+        <span className="text-body-lg text-gray-500 dark:text-gray-400">O que você está pensando?</span>
+      </button>
 
       {/* Feed de posts */}
-      <div className="divide-y divide-gray-200">
+      <div className="divide-y divide-gray-200 dark:divide-gray-800">
         {posts?.map((post) => (
-          <article key={post.id} className="px-4 py-4 hover:bg-gray-50">
+          <article key={post.id} className="px-4 py-4 hover:bg-gray-50 dark:hover:bg-gray-800">
             {/* Header do post */}
             <div className="flex items-center justify-between mb-3">
               <Link to={`/profile/${post.author.username}`} className="flex items-center space-x-3">
                 <Avatar name={post.author.name} src={post.author.avatar} size={40} />
                 <div>
-                  <p className="text-heading-xs text-gray-900">{post.author.name}</p>
+                  <p className="text-heading-xs text-gray-900 dark:text-gray-100">{post.author.name}</p>
                   <p className="text-caption">
                     @{post.author.username} • {formatDate(post.createdAt)}
                   </p>
                 </div>
               </Link>
-              <button className="p-1 text-gray-400 hover:text-gray-700">
+              <button className="p-1 text-gray-400 dark:text-gray-500 hover:text-gray-700 dark:hover:text-gray-300">
                 <MoreHorizontal className="w-4 h-4" />
               </button>
             </div>
 
             {/* Conteúdo do post */}
             <div className="mb-3">
-              <p className="text-body-md text-gray-900 whitespace-pre-wrap leading-relaxed">{post.content}</p>
+              <p className="text-body-md text-gray-900 dark:text-gray-100 whitespace-pre-wrap leading-relaxed">{post.content}</p>
               <PostMedia media={post.media} images={post.images} />
             </div>
 
@@ -222,7 +221,7 @@ const Feed = () => {
               <button
                 onClick={() => handleLike(post.id)}
                 className={`flex items-center space-x-2 py-1 ${
-                  post.isLiked ? 'text-red-500' : 'text-gray-500 hover:text-red-500'
+                  post.isLiked ? 'text-red-500' : 'text-gray-500 dark:text-gray-400 hover:text-red-500'
                 }`}
               >
                 <Heart className={`w-5 h-5 ${post.isLiked ? 'fill-current' : ''}`} />
@@ -231,13 +230,13 @@ const Feed = () => {
 
               <button
                 onClick={() => setCommentsPostId(post.id)}
-                className="flex items-center space-x-2 py-1 text-gray-500 hover:text-gray-900"
+                className="flex items-center space-x-2 py-1 text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100"
               >
                 <MessageCircle className="w-5 h-5" />
                 <span className="text-body-sm">{post.commentsCount}</span>
               </button>
 
-              <button className="flex items-center space-x-2 py-1 text-gray-500 hover:text-gray-900">
+              <button className="flex items-center space-x-2 py-1 text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100">
                 <Share className="w-5 h-5" />
                 <span className="text-body-sm">Compartilhar</span>
               </button>
@@ -249,15 +248,15 @@ const Feed = () => {
           <div className="px-6 py-16 text-center">
             {scope === 'following' ? (
               <>
-                <p className="text-body-md text-gray-900 mb-1">Nada por aqui ainda</p>
-                <p className="text-body-sm text-gray-500">
+                <p className="text-body-md text-gray-900 dark:text-gray-100 mb-1">Nada por aqui ainda</p>
+                <p className="text-body-sm text-gray-500 dark:text-gray-400">
                   Siga outras pessoas para ver os posts delas nesta aba.
                 </p>
               </>
             ) : (
               <>
-                <p className="text-body-md text-gray-900 mb-1">Nenhum post ainda</p>
-                <p className="text-body-sm text-gray-500">Seja o primeiro a publicar algo.</p>
+                <p className="text-body-md text-gray-900 dark:text-gray-100 mb-1">Nenhum post ainda</p>
+                <p className="text-body-sm text-gray-500 dark:text-gray-400">Seja o primeiro a publicar algo.</p>
               </>
             )}
           </div>
@@ -267,7 +266,7 @@ const Feed = () => {
         <div ref={sentinelRef} className="h-1" />
 
         {isFetchingNextPage && (
-          <p className="py-4 text-center text-body-sm text-gray-500">Carregando mais posts...</p>
+          <p className="py-4 text-center text-body-sm text-gray-500 dark:text-gray-400">Carregando mais posts...</p>
         )}
       </div>
 

@@ -10,6 +10,8 @@ const path = require('path');
 const prisma = require('./lib/prisma');
 const { validateEnv } = require('./lib/env');
 const { corsOptions, socketCorsOptions } = require('./lib/cors');
+const { registerCallHandlers } = require('./lib/callSignaling');
+const { registerVoiceHandlers } = require('./lib/voiceRooms');
 
 // Falha cedo se faltar DATABASE_URL/JWT_SECRET, antes de aceitar qualquer request.
 validateEnv();
@@ -140,6 +142,10 @@ io.on('connection', (socket) => {
   // Sala própria do usuário: permite excluí-lo de um broadcast (ele já tem a
   // mensagem localmente) mesmo com várias abas abertas.
   socket.join(`user:${socket.userId}`);
+
+  // Sinalização de chamadas de voz/vídeo.
+  registerCallHandlers(io, socket);
+  registerVoiceHandlers(io, socket);
 
   socket.on('join-global-chat', (roomId) => {
     if (typeof roomId === 'string' && roomId) socket.join(`room:${roomId}`);

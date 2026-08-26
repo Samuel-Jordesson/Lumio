@@ -3,10 +3,11 @@ import { useQuery } from 'react-query'
 import { useSocket } from '../contexts/SocketContext'
 import { useAuth } from '../contexts/AuthContext'
 import { api } from '../services/api'
-import { Search, MoreVertical, ArrowLeft, MessageCircle } from 'lucide-react'
+import { Search, MoreVertical, ArrowLeft, MessageCircle, Phone, Video } from 'lucide-react'
 import useIsMobile from '../hooks/useIsMobile'
 import Avatar from '../components/Avatar'
 import ChatComposer from '../components/ChatComposer'
+import { useCall } from '../contexts/CallContext'
 import MediaViewer from '../components/MediaViewer'
 import MediaAttachment, { MediaItem } from '../components/MediaAttachment'
 
@@ -48,6 +49,7 @@ const Messages = () => {
   const isMobile = useIsMobile()
   const [viewing, setViewing] = useState<Message | null>(null)
   const [viewingUrl, setViewingUrl] = useState<string | null>(null)
+  const { startCall, status: callStatus } = useCall()
 
   const scrollToBottom = () => {
     if (messagesEndRef.current) {
@@ -215,23 +217,23 @@ const Messages = () => {
   // deixava faixas vazias dos lados e sobras em cima e embaixo.
   return (
     <div className={`${isMobile ? (selectedConversation ? 'h-screen' : 'h-[calc(100vh-128px)]') : '-mx-6 -mt-4 -mb-6 h-[calc(100vh-80px)]'}`}>
-      <div className={`${isMobile ? 'h-full' : 'bg-white border-t border-gray-200 h-full'} flex`}>
+      <div className={`${isMobile ? 'h-full' : 'bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-800 h-full'} flex`}>
         {/* Lista de conversas */}
         <div         className={`${
           isMobile 
             ? selectedConversation 
               ? 'hidden' 
-              : 'w-full bg-white' 
-            : 'w-1/3 border-r border-gray-200'
+              : 'w-full bg-white dark:bg-gray-900' 
+            : 'w-1/3 border-r border-gray-200 dark:border-gray-800'
         }`}>
-          <div className="p-4 border-b border-gray-200">
-            <h2 className="text-xl font-semibold text-gray-900 mb-4">Mensagens</h2>
+          <div className="p-4 border-b border-gray-200 dark:border-gray-800">
+            <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-100 mb-4">Mensagens</h2>
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4 pointer-events-none" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500 w-4 h-4 pointer-events-none" />
               <input
                 type="text"
                 placeholder="Pesquisar conversas..."
-                className="w-full pl-10 pr-4 py-2 text-sm bg-gray-50 border border-gray-200 rounded-lg placeholder:text-gray-400 focus:outline-none focus:bg-white focus:border-gray-400"
+                className="w-full pl-10 pr-4 py-2 text-sm bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-800 rounded-lg placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:outline-none focus:bg-white dark:focus:bg-gray-900 focus:border-gray-400 dark:focus:border-gray-500"
               />
             </div>
           </div>
@@ -250,13 +252,13 @@ const Messages = () => {
                 ))}
               </div>
             ) : (
-              <div className="divide-y divide-gray-200">
+              <div className="divide-y divide-gray-200 dark:divide-gray-800">
                 {conversations?.map((conversation) => (
                   <div
                     key={conversation.id}
                     onClick={() => setSelectedConversation(conversation.id)}
-                    className={`p-4 cursor-pointer hover:bg-gray-50 ${
-                      selectedConversation === conversation.id ? 'bg-gray-100' : ''
+                    className={`p-4 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800 ${
+                      selectedConversation === conversation.id ? 'bg-gray-100 dark:bg-gray-800' : ''
                     }`}
                   >
                     <div className="flex items-center space-x-3">
@@ -271,17 +273,17 @@ const Messages = () => {
                       
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between">
-                          <p className="font-medium text-gray-900 truncate">
+                          <p className="font-medium text-gray-900 dark:text-gray-100 truncate">
                             {conversation.user.name}
                           </p>
                           {conversation.lastMessage && (
-                            <span className="text-xs text-gray-500">
+                            <span className="text-xs text-gray-500 dark:text-gray-400">
                               {formatDate(conversation.lastMessage.createdAt)}
                             </span>
                           )}
                         </div>
                         <p className={`text-sm truncate ${
-                          conversation.lastMessage?.isFromMe ? 'text-gray-500' : 'text-gray-900'
+                          conversation.lastMessage?.isFromMe ? 'text-gray-500 dark:text-gray-400' : 'text-gray-900 dark:text-gray-100'
                         }`}>
                           {conversation.lastMessage ? (
                             <>
@@ -289,7 +291,7 @@ const Messages = () => {
                               {conversation.lastMessage.content}
                             </>
                           ) : (
-                            <span className="text-gray-400 italic">Nenhuma mensagem ainda</span>
+                            <span className="text-gray-400 dark:text-gray-500 italic">Nenhuma mensagem ainda</span>
                           )}
                         </p>
                       </div>
@@ -305,20 +307,20 @@ const Messages = () => {
         <div className={`${
           isMobile 
             ? selectedConversation 
-              ? 'w-full h-screen bg-white flex flex-col' 
+              ? 'w-full h-screen bg-white dark:bg-gray-900 flex flex-col' 
               : 'hidden' 
             : 'flex-1'
         } ${!isMobile ? 'flex flex-col' : ''}`}>
           {selectedConversation ? (
             <>
               {/* Header da conversa */}
-              <div className={`${isMobile ? 'fixed top-0 left-0 right-0 z-50 bg-white border-b border-gray-200' : ''} p-4 border-b border-gray-200 flex items-center justify-between`}>
+              <div className={`${isMobile ? 'fixed top-0 left-0 right-0 z-50 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800' : ''} p-4 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between`}>
                 {isMobile && (
                   <button
                     onClick={() => setSelectedConversation(null)}
-                    className="p-2 hover:bg-gray-100 rounded-full"
+                    className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full"
                   >
-                    <ArrowLeft className="w-5 h-5 text-gray-600" />
+                    <ArrowLeft className="w-5 h-5 text-gray-600 dark:text-gray-400" />
                   </button>
                 )}
                 <div className="flex items-center space-x-3">
@@ -328,7 +330,7 @@ const Messages = () => {
                     size={isMobile ? 40 : 32}
                   />
                   <div>
-                    <p className={`${isMobile ? 'text-heading-xs' : 'font-medium'} text-gray-900`}>
+                    <p className={`${isMobile ? 'text-heading-xs' : 'font-medium'} text-gray-900 dark:text-gray-100`}>
                       {conversations?.find(c => c.id === selectedConversation)?.user.name}
                     </p>
                     <p className="text-caption">
@@ -336,9 +338,36 @@ const Messages = () => {
                     </p>
                   </div>
                 </div>
-                <button className="p-2 hover:bg-gray-100 rounded-full">
-                  <MoreVertical className="w-4 h-4 text-gray-500" />
-                </button>
+                <div className="flex items-center gap-1">
+                  {/* Chamadas: desabilitadas enquanto já existe uma em curso. */}
+                  <button
+                    onClick={() => {
+                      const other = conversations?.find(c => c.id === selectedConversation)?.user
+                      if (other) startCall(other, 'audio')
+                    }}
+                    disabled={callStatus !== 'idle'}
+                    title="Chamada de voz"
+                    aria-label="Chamada de voz"
+                    className="p-2 rounded-full text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-40"
+                  >
+                    <Phone className="w-5 h-5" />
+                  </button>
+                  <button
+                    onClick={() => {
+                      const other = conversations?.find(c => c.id === selectedConversation)?.user
+                      if (other) startCall(other, 'video')
+                    }}
+                    disabled={callStatus !== 'idle'}
+                    title="Chamada de vídeo"
+                    aria-label="Chamada de vídeo"
+                    className="p-2 rounded-full text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-40"
+                  >
+                    <Video className="w-5 h-5" />
+                  </button>
+                  <button className="p-2 rounded-full text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800">
+                    <MoreVertical className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
 
               {/* Mensagens */}
@@ -358,7 +387,7 @@ const Messages = () => {
                             ? ''
                             : message.isFromMe
                               ? 'bg-primary-600 text-white'
-                              : 'bg-gray-100 text-gray-900'
+                              : 'bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-gray-100'
                         }`}
                       >
                         {message.media && (
@@ -387,8 +416,8 @@ const Messages = () => {
                         {message.content && <p className="text-sm">{message.content}</p>}
                         <p className={`text-xs mt-1 ${
                           !message.content
-                            ? 'text-gray-500'
-                            : message.isFromMe ? 'text-primary-200' : 'text-gray-500'
+                            ? 'text-gray-500 dark:text-gray-400'
+                            : message.isFromMe ? 'text-primary-200' : 'text-gray-500 dark:text-gray-400'
                         }`}>
                           {formatTime(message.createdAt)}
                         </p>
@@ -399,7 +428,7 @@ const Messages = () => {
                 {/* Indicador de digitação */}
                 {typingUsers.size > 0 && (
                   <div className="flex justify-start">
-                    <div className="bg-gray-200 text-gray-900 max-w-xs px-4 py-2 rounded-lg">
+                    <div className="bg-gray-200 dark:bg-gray-700 text-gray-900 dark:text-gray-100 max-w-xs px-4 py-2 rounded-lg">
                       <div className="flex items-center space-x-1 typing-dots">
                         <span className="w-2 h-2 bg-gray-500 rounded-full"></span>
                         <span className="w-2 h-2 bg-gray-500 rounded-full"></span>
@@ -413,7 +442,7 @@ const Messages = () => {
               </div>
 
               {/* Compositor com menu de anexos */}
-              <div className={isMobile ? 'fixed bottom-0 left-0 right-0 z-50 bg-white' : ''}>
+              <div className={isMobile ? 'fixed bottom-0 left-0 right-0 z-50 bg-white dark:bg-gray-900' : ''}>
                 <ChatComposer
                   onSend={sendMessage}
                   onDraftChange={handleDraftChange}
@@ -425,10 +454,10 @@ const Messages = () => {
             <div className="flex-1 flex items-center justify-center">
               <div className="text-center">
                 <MessageCircle className="w-16 h-16 mx-auto mb-4 text-gray-300" />
-                <h3 className="text-lg font-medium text-gray-900 mb-2">
+                <h3 className="text-lg font-medium text-gray-900 dark:text-gray-100 mb-2">
                   Selecione um contato
                 </h3>
-                <p className="text-gray-500">
+                <p className="text-gray-500 dark:text-gray-400">
                   Escolha uma conversa na lista ao lado para começar a conversar
                 </p>
               </div>

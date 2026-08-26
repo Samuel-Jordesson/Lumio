@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from 'react-query'
-import { Search, Plus, Hash, Trash2, X } from 'lucide-react'
+import { Search, Plus, Hash, Trash2, X, Volume2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { api } from '../services/api'
 
@@ -8,7 +8,9 @@ export interface ChatRoom {
   id: string
   name: string
   description?: string | null
+  type: 'text' | 'voice'
   messagesCount: number
+  inCall: number
   isOwner: boolean
 }
 
@@ -22,6 +24,7 @@ const ChatRoomList: React.FC<ChatRoomListProps> = ({ activeRoomId, onSelect, cla
   const [search, setSearch] = useState('')
   const [creating, setCreating] = useState(false)
   const [newName, setNewName] = useState('')
+  const [newType, setNewType] = useState<'text' | 'voice'>('text')
   const [isSaving, setIsSaving] = useState(false)
 
   const queryClient = useQueryClient()
@@ -43,9 +46,10 @@ const ChatRoomList: React.FC<ChatRoomListProps> = ({ activeRoomId, onSelect, cla
 
     setIsSaving(true)
     try {
-      const { data } = await api.post('/global-chat/rooms', { name })
+      const { data } = await api.post('/global-chat/rooms', { name, type: newType })
       await queryClient.invalidateQueries('chat-rooms')
       setNewName('')
+      setNewType('text')
       setCreating(false)
       onSelect(data)
       toast.success(`Chat "${data.name}" criado!`)
@@ -68,16 +72,16 @@ const ChatRoomList: React.FC<ChatRoomListProps> = ({ activeRoomId, onSelect, cla
 
   return (
     <div className={`flex flex-col ${className}`}>
-      <div className="p-3 border-b border-gray-200">
+      <div className="p-3 border-b border-gray-200 dark:border-gray-800">
         <div className="flex items-center gap-2">
           <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4 pointer-events-none" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500 w-4 h-4 pointer-events-none" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Buscar chat"
-              className="w-full pl-9 pr-3 py-2 text-sm bg-gray-50 border border-gray-200 rounded-xl placeholder:text-gray-400 focus:outline-none focus:bg-white focus:border-gray-400"
+              className="w-full pl-9 pr-3 py-2 text-sm bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-800 rounded-xl placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:outline-none focus:bg-white dark:focus:bg-gray-900 focus:border-gray-400 dark:focus:border-gray-500"
             />
           </div>
 
@@ -85,14 +89,36 @@ const ChatRoomList: React.FC<ChatRoomListProps> = ({ activeRoomId, onSelect, cla
             onClick={() => setCreating((open) => !open)}
             title="Criar chat"
             aria-label="Criar chat"
-            className="p-2 rounded-xl text-gray-500 hover:text-gray-900 hover:bg-gray-100 shrink-0"
+            className="p-2 rounded-xl text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-800 shrink-0"
           >
             {creating ? <X className="w-5 h-5" /> : <Plus className="w-5 h-5" />}
           </button>
         </div>
 
         {creating && (
-          <div className="mt-2 flex items-center gap-2">
+          <div className="mt-2 space-y-2">
+            {/* Tipo do chat: texto ou chamada, escolhido antes do nome. */}
+            <div className="grid grid-cols-2 gap-2">
+              {([
+                { key: 'text', label: 'Mensagens', icon: Hash },
+                { key: 'voice', label: 'Chamada', icon: Volume2 }
+              ] as const).map((option) => (
+                <button
+                  key={option.key}
+                  onClick={() => setNewType(option.key)}
+                  className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-body-sm ${
+                    newType === option.key
+                      ? 'border-primary-600 bg-primary-50 dark:bg-primary-600/10 text-gray-900 dark:text-gray-100'
+                      : 'border-gray-200 dark:border-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800'
+                  }`}
+                >
+                  <option.icon className="w-4 h-4 shrink-0" />
+                  {option.label}
+                </button>
+              ))}
+            </div>
+
+          <div className="flex items-center gap-2">
             <input
               type="text"
               value={newName}
@@ -104,7 +130,7 @@ const ChatRoomList: React.FC<ChatRoomListProps> = ({ activeRoomId, onSelect, cla
               maxLength={40}
               autoFocus
               placeholder="Nome do chat"
-              className="flex-1 min-w-0 px-3 py-2 text-sm bg-gray-50 border border-gray-200 rounded-xl placeholder:text-gray-400 focus:outline-none focus:bg-white focus:border-gray-400"
+              className="flex-1 min-w-0 px-3 py-2 text-sm bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-800 rounded-xl placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:outline-none focus:bg-white dark:focus:bg-gray-900 focus:border-gray-400 dark:focus:border-gray-500"
             />
             <button
               onClick={createRoom}
@@ -113,15 +139,16 @@ const ChatRoomList: React.FC<ChatRoomListProps> = ({ activeRoomId, onSelect, cla
             >
               {isSaving ? '...' : 'Criar'}
             </button>
+            </div>
           </div>
         )}
       </div>
 
       <div className="flex-1 overflow-y-auto">
         {isLoading ? (
-          <p className="p-4 text-body-sm text-gray-500">Carregando...</p>
+          <p className="p-4 text-body-sm text-gray-500 dark:text-gray-400">Carregando...</p>
         ) : rooms.length === 0 ? (
-          <p className="p-4 text-body-sm text-gray-500">
+          <p className="p-4 text-body-sm text-gray-500 dark:text-gray-400">
             {query.length >= 2 ? `Nenhum chat com "${query}".` : 'Nenhum chat ainda.'}
           </p>
         ) : (
@@ -129,21 +156,29 @@ const ChatRoomList: React.FC<ChatRoomListProps> = ({ activeRoomId, onSelect, cla
             <div
               key={room.id}
               className={`group flex items-center gap-2 px-3 py-3 cursor-pointer ${
-                room.id === activeRoomId ? 'bg-gray-100' : 'hover:bg-gray-50'
+                room.id === activeRoomId ? 'bg-gray-100 dark:bg-gray-800' : 'hover:bg-gray-50 dark:hover:bg-gray-800'
               }`}
               onClick={() => onSelect(room)}
             >
-              <Hash className="w-4 h-4 shrink-0 text-gray-400" />
+              {room.type === 'voice' ? (
+                <Volume2 className="w-4 h-4 shrink-0 text-gray-400 dark:text-gray-500" />
+              ) : (
+                <Hash className="w-4 h-4 shrink-0 text-gray-400 dark:text-gray-500" />
+              )}
               <div className="flex-1 min-w-0">
                 <p
                   className={`text-body-sm truncate ${
-                    room.id === activeRoomId ? 'font-semibold text-gray-900' : 'text-gray-900'
+                    room.id === activeRoomId ? 'font-semibold text-gray-900 dark:text-gray-100' : 'text-gray-900 dark:text-gray-100'
                   }`}
                 >
                   {room.name}
                 </p>
                 <p className="text-caption">
-                  {room.messagesCount} {room.messagesCount === 1 ? 'mensagem' : 'mensagens'}
+                  {room.type === 'voice'
+                    ? room.inCall > 0
+                      ? `${room.inCall} na chamada`
+                      : 'Chamada de voz/vídeo'
+                    : `${room.messagesCount} ${room.messagesCount === 1 ? 'mensagem' : 'mensagens'}`}
                 </p>
               </div>
 
@@ -156,7 +191,7 @@ const ChatRoomList: React.FC<ChatRoomListProps> = ({ activeRoomId, onSelect, cla
                   }}
                   title="Apagar chat"
                   aria-label="Apagar chat"
-                  className="p-1 rounded-lg text-gray-400 hover:text-red-600 opacity-0 group-hover:opacity-100 shrink-0"
+                  className="p-1 rounded-lg text-gray-400 dark:text-gray-500 hover:text-red-600 opacity-0 group-hover:opacity-100 shrink-0"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>

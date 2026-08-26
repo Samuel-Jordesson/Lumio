@@ -68,7 +68,7 @@ const Avatar: React.FC<AvatarProps> = ({ name, src, size = 40, className = '' })
         alt={name || 'Avatar'}
         style={style}
         onError={() => setFailed(true)}
-        className={`rounded-full object-cover shrink-0 bg-gray-100 ${className}`}
+        className={`rounded-full object-cover shrink-0 bg-gray-100 dark:bg-gray-800 ${className}`}
       />
     )
   }

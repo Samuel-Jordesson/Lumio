@@ -8,6 +8,35 @@ const { userStatsSelect, serializeUsers } = require('../lib/users');
 
 const router = express.Router();
 
+// Normaliza o link do perfil.
+//
+// O valor vira o href de um <a>, então precisa ser barrado com cuidado: um
+// "javascript:alert(1)" salvo aqui viraria execução de script em quem clicasse.
+// Só http e https passam; sem esquema, assume https.
+const normalizeWebsite = (value) => {
+  const raw = (value || '').trim();
+  if (!raw) return null;
+
+  const candidate = /^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : `https://${raw}`;
+
+  let url;
+  try {
+    url = new URL(candidate);
+  } catch {
+    const error = new Error('Link inválido.');
+    error.status = 400;
+    throw error;
+  }
+
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    const error = new Error('O link precisa começar com http:// ou https://');
+    error.status = 400;
+    throw error;
+  }
+
+  return url.toString();
+};
+
 // IMPORTANTE: Rotas estáticas antes das rotas com :username
 // @route   GET /api/users/search
 // @desc    Search users
@@ -78,6 +107,7 @@ router.get('/:username', auth, async (req, res) => {
         avatar: true,
         coverImage: true,
         bio: true,
+        website: true,
         createdAt: true
       }
     });
@@ -151,6 +181,26 @@ router.get('/:username/posts', auth, async (req, res) => {
   }
 });
 
+// @route   PUT /api/users/theme
+// @desc    Salva a preferência de tema no perfil, para acompanhar o usuário
+//          em qualquer dispositivo.
+// @access  Private
+router.put('/theme', auth, async (req, res) => {
+  const { theme } = req.body;
+
+  if (!['light', 'dark'].includes(theme)) {
+    return res.status(400).json({ message: 'Tema inválido.' });
+  }
+
+  try {
+    await prisma.user.update({ where: { id: req.user.id }, data: { theme } });
+    res.json({ theme });
+  } catch (error) {
+    console.error('Update theme error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
 // @route   PUT /api/users/profile
 // @desc    Update user profile
 // @access  Private
@@ -170,6 +220,12 @@ router.put('/profile', auth, upload.fields([
     const { name, bio } = req.body;
     const updateData = { name, bio };
 
+    // `website` só entra no update quando o campo foi enviado, para não apagar
+    // o link de quem salvar o perfil por outra tela.
+    if (req.body.website !== undefined) {
+      updateData.website = normalizeWebsite(req.body.website);
+    }
+
     // upload.fields agrupa por campo, então req.files.avatar é um array.
     const toDataUrl = (file) => `data:${file.mimetype};base64,${file.buffer.toString('base64')}`;
 
@@ -187,7 +243,7 @@ router.put('/profile', auth, upload.fields([
     const user = await prisma.user.update({
       where: { id: req.user.id },
       data: updateData,
-      select: { id: true, name: true, username: true, email: true, avatar: true, coverImage: true, bio: true, createdAt: true }
+      select: { id: true, name: true, username: true, email: true, avatar: true, coverImage: true, bio: true, website: true, theme: true, createdAt: true }
     });
 
     const [followersCount, followingCount, postsCount] = await Promise.all([
@@ -198,6 +254,7 @@ router.put('/profile', auth, upload.fields([
 
     res.json({ ...user, followersCount, followingCount, postsCount });
   } catch (error) {
+    if (error.status) return res.status(error.status).json({ message: error.message });
     console.error('Update profile error:', error);
     res.status(500).json({ message: 'Server error' });
   }

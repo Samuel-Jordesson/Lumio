@@ -57,7 +57,7 @@ const PWAInstallPrompt = () => {
 
   return (
     <div className="fixed bottom-4 left-4 right-4 z-50 md:left-auto md:right-4 md:max-w-sm">
-      <div className="bg-white rounded-lg shadow-lg border border-gray-200 p-4 animate-slide-up">
+      <div className="bg-white dark:bg-gray-900 rounded-lg shadow-lg border border-gray-200 dark:border-gray-800 p-4 animate-slide-up">
         <div className="flex items-start space-x-3">
           <div className="flex-shrink-0">
             <div className="w-10 h-10 bg-primary-100 rounded-full flex items-center justify-center">
@@ -66,10 +66,10 @@ const PWAInstallPrompt = () => {
           </div>
           
           <div className="flex-1 min-w-0">
-            <h3 className="text-sm font-medium text-gray-900">
+            <h3 className="text-sm font-medium text-gray-900 dark:text-gray-100">
               Instalar Lumio
             </h3>
-            <p className="text-xs text-gray-500 mt-1">
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
               Instale o app para uma experiência melhor. Acesso rápido e notificações!
             </p>
             
@@ -84,7 +84,7 @@ const PWAInstallPrompt = () => {
               
               <button
                 onClick={handleDismiss}
-                className="inline-flex items-center px-3 py-1.5 border border-gray-300 text-xs font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 transition-colors"
+                className="inline-flex items-center px-3 py-1.5 border border-gray-300 dark:border-gray-700 text-xs font-medium rounded-md text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 transition-colors"
               >
                 Agora não
               </button>
@@ -93,7 +93,7 @@ const PWAInstallPrompt = () => {
           
           <button
             onClick={handleDismiss}
-            className="flex-shrink-0 ml-2 text-gray-400 hover:text-gray-600 transition-colors"
+            className="flex-shrink-0 ml-2 text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-400 transition-colors"
           >
             <X className="w-4 h-4" />
           </button>

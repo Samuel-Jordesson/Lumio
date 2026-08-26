@@ -1,6 +1,11 @@
 import { Routes, Route } from 'react-router-dom'
 import { AuthProvider } from './contexts/AuthContext'
 import { SocketProvider } from './contexts/SocketContext'
+import { ThemeProvider } from './contexts/ThemeContext'
+import { CallProvider } from './contexts/CallContext'
+import { VoiceRoomProvider } from './contexts/VoiceRoomContext'
+import CallOverlay from './components/CallOverlay'
+import VoiceRoomPanel from './components/VoiceRoomPanel'
 import PrivateRoute from './components/PrivateRoute'
 import GlobalChat from './pages/GlobalChat'
 import Settings from './pages/Settings'
@@ -18,7 +23,10 @@ function App() {
   return (
     <ErrorBoundary>
       <AuthProvider>
+        <ThemeProvider>
         <SocketProvider>
+        <CallProvider>
+        <VoiceRoomProvider>
           <Routes>
             {/* Rotas públicas */}
             <Route path="/login" element={<Login />} />
@@ -35,9 +43,16 @@ function App() {
             </Route>
           </Routes>
           
+          {/* Chamada fica fora das rotas: continua ativa ao navegar. */}
+          <CallOverlay />
+          <VoiceRoomPanel />
+
           {/* PWA Install Prompt */}
           <PWAInstallPrompt />
+        </VoiceRoomProvider>
+        </CallProvider>
         </SocketProvider>
+        </ThemeProvider>
       </AuthProvider>
     </ErrorBoundary>
   )

@@ -25,17 +25,17 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-      <div className="bg-white rounded-lg w-full max-w-sm mx-4 shadow-lg">
+      <div className="bg-white dark:bg-gray-900 rounded-lg w-full max-w-sm mx-4 shadow-lg">
         <div className="p-5">
-          <h3 className="text-lg font-semibold text-gray-900 mb-2">{title}</h3>
+          <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-2">{title}</h3>
           {description && (
-            <p className="text-sm text-gray-600 mb-5">{description}</p>
+            <p className="text-sm text-gray-600 dark:text-gray-400 mb-5">{description}</p>
           )}
           <div className="flex justify-end space-x-3">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-lg text-gray-700 bg-gray-100 hover:bg-gray-200"
+              className="px-4 py-2 rounded-lg text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700"
             >
               {cancelText}
             </button>

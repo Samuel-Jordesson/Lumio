@@ -25,9 +25,17 @@ interface MediaAttachmentProps {
   item: MediaItem
   onOpenImage?: (url: string) => void
   className?: string
+  /** Numa grade de vários anexos, recortar em quadrado fica melhor; sozinho,
+      o anexo respeita a proporção original. */
+  cropToFit?: boolean
 }
 
-const MediaAttachment: React.FC<MediaAttachmentProps> = ({ item, onOpenImage, className = '' }) => {
+const MediaAttachment: React.FC<MediaAttachmentProps> = ({
+  item,
+  onOpenImage,
+  className = '',
+  cropToFit = false
+}) => {
   const src = mediaUrl(item.url)
 
   if (item.kind === 'image') {
@@ -41,7 +49,13 @@ const MediaAttachment: React.FC<MediaAttachmentProps> = ({ item, onOpenImage, cl
           src={src}
           alt={item.name}
           loading="lazy"
-          className="w-full max-h-96 object-cover rounded-xl border border-gray-200"
+          className={
+            cropToFit
+              ? 'w-full h-40 object-cover rounded-xl border border-gray-200 dark:border-gray-800'
+              // Sem largura fixa, a imagem assume a proporção real: uma foto em
+              // pé fica alta e estreita, não esticada nem recortada.
+              : 'max-h-[32rem] max-w-full rounded-xl border border-gray-200 dark:border-gray-800'
+          }
         />
       </button>
     )
@@ -55,7 +69,10 @@ const MediaAttachment: React.FC<MediaAttachmentProps> = ({ item, onOpenImage, cl
         // `metadata` baixa só o cabeçalho para mostrar duração e primeiro frame;
         // o resto vem por Range quando a pessoa der play.
         preload="metadata"
-        className={`w-full max-h-96 rounded-xl border border-gray-200 bg-black ${className}`}
+        // Sem `w-full`: com largura forçada, um vídeo 9:16 era encaixotado numa
+        // moldura larga e ganhava tarjas pretas nas laterais. Limitado só por
+        // altura e largura máximas, o elemento assume a proporção do vídeo.
+        className={`max-h-[32rem] max-w-full rounded-xl border border-gray-200 dark:border-gray-800 ${className}`}
       >
         Seu navegador não suporta vídeo.
       </video>
@@ -74,14 +91,14 @@ const MediaAttachment: React.FC<MediaAttachmentProps> = ({ item, onOpenImage, cl
     <a
       href={src}
       download={item.name}
-      className={`flex items-center gap-3 px-3 py-3 rounded-xl border border-gray-200 hover:bg-gray-50 ${className}`}
+      className={`flex items-center gap-3 px-3 py-3 rounded-xl border border-gray-200 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800 ${className}`}
     >
-      <FileText className="w-6 h-6 shrink-0 text-gray-500" />
+      <FileText className="w-6 h-6 shrink-0 text-gray-500 dark:text-gray-400" />
       <span className="flex-1 min-w-0">
-        <span className="block text-body-sm text-gray-900 truncate">{item.name}</span>
+        <span className="block text-body-sm text-gray-900 dark:text-gray-100 truncate">{item.name}</span>
         <span className="block text-caption">{formatSize(item.size)}</span>
       </span>
-      <Download className="w-4 h-4 shrink-0 text-gray-400" />
+      <Download className="w-4 h-4 shrink-0 text-gray-400 dark:text-gray-500" />
     </a>
   )
 }

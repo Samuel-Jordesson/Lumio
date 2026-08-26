@@ -154,7 +154,7 @@ const SearchBar = ({
     <div ref={searchRef} className={`relative ${className}`}>
       {/* Input Field */}
       <div className="relative">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4 pointer-events-none" />
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500 w-4 h-4 pointer-events-none" />
         <input
           ref={inputRef}
           type="text"
@@ -163,14 +163,14 @@ const SearchBar = ({
           onChange={handleInputChange}
           onKeyDown={handleKeyDown}
           onFocus={() => searchTerm.length >= 2 && suggestions.length > 0 && setShowSuggestions(true)}
-          className="w-full pl-10 pr-10 py-2 text-sm bg-gray-50 border border-gray-200 rounded-lg placeholder:text-gray-400 focus:outline-none focus:bg-white focus:border-gray-400"
+          className="w-full pl-10 pr-10 py-2 text-sm bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-800 rounded-lg placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:outline-none focus:bg-white dark:focus:bg-gray-900 focus:border-gray-400 dark:focus:border-gray-500"
         />
         
         {/* Clear button */}
         {searchTerm && (
           <button
             onClick={clearSearch}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700"
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
           >
             <X className="w-4 h-4" />
           </button>
@@ -179,20 +179,20 @@ const SearchBar = ({
         {/* Loading indicator */}
         {isLoading && (
           <div className="absolute right-3 top-1/2 transform -translate-y-1/2">
-            <div className="w-4 h-4 border-2 border-gray-300 border-t-primary-500 rounded-full animate-spin"></div>
+            <div className="w-4 h-4 border-2 border-gray-300 dark:border-gray-700 border-t-primary-500 rounded-full animate-spin"></div>
           </div>
         )}
       </div>
 
       {/* Suggestions Dropdown */}
       {showSuggestions && suggestions.length > 0 && (
-        <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-lg shadow-sm z-50 max-h-80 overflow-y-auto">
+        <div className="absolute top-full left-0 right-0 mt-1 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-lg shadow-sm z-50 max-h-80 overflow-y-auto">
           <div className="py-2">
             {suggestions.map((user, index) => (
               <div
                 key={user.id}
                 onClick={() => selectUser(user)}
-                className={`flex items-center space-x-3 px-4 py-3 hover:bg-gray-50 cursor-pointer ${
+                className={`flex items-center space-x-3 px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer ${
                   index === selectedIndex ? 'bg-primary-50' : ''
                 }`}
               >
@@ -204,7 +204,7 @@ const SearchBar = ({
                 {/* User Info */}
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center space-x-2">
-                    <p className="text-sm font-medium text-gray-900 truncate">
+                    <p className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">
                       {user.name}
                     </p>
                     {user.isFollowing && (
@@ -213,19 +213,19 @@ const SearchBar = ({
                       </span>
                     )}
                   </div>
-                  <p className="text-sm text-gray-500 truncate">
+                  <p className="text-sm text-gray-500 dark:text-gray-400 truncate">
                     @{user.username}
                   </p>
                   {user.bio && (
-                    <p className="text-xs text-gray-400 truncate mt-1">
+                    <p className="text-xs text-gray-400 dark:text-gray-500 truncate mt-1">
                       {user.bio}
                     </p>
                   )}
                   <div className="flex items-center space-x-3 mt-1">
-                    <span className="text-xs text-gray-400">
+                    <span className="text-xs text-gray-400 dark:text-gray-500">
                       {user.followersCount} seguidores
                     </span>
-                    <span className="text-xs text-gray-400">
+                    <span className="text-xs text-gray-400 dark:text-gray-500">
                       {user.postsCount} posts
                     </span>
                   </div>
@@ -233,15 +233,15 @@ const SearchBar = ({
                 
                 {/* User Icon */}
                 <div className="flex-shrink-0">
-                  <User className="w-4 h-4 text-gray-400" />
+                  <User className="w-4 h-4 text-gray-400 dark:text-gray-500" />
                 </div>
               </div>
             ))}
           </div>
           
           {/* Footer */}
-          <div className="border-t border-gray-200 px-4 py-2 bg-gray-50 rounded-b-lg">
-            <p className="text-xs text-gray-500 text-center">
+          <div className="border-t border-gray-200 dark:border-gray-800 px-4 py-2 bg-gray-50 dark:bg-gray-800 rounded-b-lg">
+            <p className="text-xs text-gray-500 dark:text-gray-400 text-center">
               Pressione Enter para buscar ou use as setas para navegar
             </p>
           </div>

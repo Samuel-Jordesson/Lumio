@@ -8,6 +8,7 @@ import { useQueryClient } from 'react-query'
 interface EditProfileModalProps {
   currentName: string
   currentBio?: string
+  currentWebsite?: string | null
   currentCover?: string | null
   onClose: () => void
   onSuccess: () => void
@@ -16,17 +17,19 @@ interface EditProfileModalProps {
 interface ProfileForm {
   name: string
   bio?: string
+  website?: string
   avatar?: FileList
   coverImage?: FileList
 }
 
-const EditProfileModal: React.FC<EditProfileModalProps> = ({ currentName, currentBio, currentCover, onClose, onSuccess }) => {
+const EditProfileModal: React.FC<EditProfileModalProps> = ({ currentName, currentBio, currentWebsite, currentCover, onClose, onSuccess }) => {
   const { updateProfile, user } = useAuth()
   const queryClient = useQueryClient()
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<ProfileForm>({
     defaultValues: {
       name: currentName,
-      bio: currentBio || ''
+      bio: currentBio || '',
+      website: currentWebsite || ''
     }
   })
   const [preview, setPreview] = useState<string | null>(null)
@@ -38,6 +41,7 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({ currentName, curren
       const formData = new FormData()
       formData.append('name', data.name)
       formData.append('bio', data.bio || '')
+      formData.append('website', data.website || '')
       const avatarFile = data.avatar?.[0]
       if (avatarFile) formData.append('avatar', avatarFile)
 
@@ -63,46 +67,57 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({ currentName, curren
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-      <div className="bg-white rounded-lg w-full max-w-lg mx-4">
+      <div className="bg-white dark:bg-gray-900 rounded-lg w-full max-w-lg mx-4">
         <div className="p-6">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-xl font-semibold text-gray-900">Editar Perfil</h2>
-            <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-full">
-              <X className="w-5 h-5 text-gray-500" />
+            <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-100">Editar Perfil</h2>
+            <button onClick={onClose} className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full">
+              <X className="w-5 h-5 text-gray-500 dark:text-gray-400" />
             </button>
           </div>
 
           <form onSubmit={handleSubmit(onSubmit)}>
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Nome</label>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Nome</label>
                 <input
                   type="text"
                   {...register('name', { required: 'Nome é obrigatório' })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                  className="w-full px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                 />
                 {errors.name && <p className="text-sm text-red-600 mt-1">{errors.name.message}</p>}
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Bio</label>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Bio</label>
                 <textarea
                   rows={3}
                   {...register('bio', { maxLength: { value: 500, message: 'Máximo 500 caracteres' } })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                  className="w-full px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                 />
                 {errors.bio && <p className="text-sm text-red-600 mt-1">{errors.bio.message}</p>}
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Capa</label>
-                <div className="h-28 w-full rounded-xl border border-gray-200 bg-gray-100 overflow-hidden mb-2">
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Link</label>
+                <input
+                  type="text"
+                  {...register('website')}
+                  placeholder="seusite.com"
+                  className="w-full px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                />
+                <p className="text-caption mt-1">Aparece no seu perfil. Deixe vazio para remover.</p>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Capa</label>
+                <div className="h-28 w-full rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-100 dark:bg-gray-800 overflow-hidden mb-2">
                   {coverPreview && (
                     <img src={coverPreview} alt="Prévia da capa" className="w-full h-full object-cover" />
                   )}
                 </div>
                 <div className="flex items-center gap-2">
-                  <label className="px-3 py-2 bg-gray-100 hover:bg-gray-200 rounded-lg text-sm cursor-pointer">
+                  <label className="px-3 py-2 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 rounded-lg text-sm cursor-pointer">
                     Selecionar capa
                     <input
                       type="file"
@@ -132,16 +147,16 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({ currentName, curren
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Foto de perfil</label>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Foto de perfil</label>
                 <div className="flex items-center space-x-4">
-                  <div className="w-16 h-16 rounded-full bg-gray-100 overflow-hidden">
+                  <div className="w-16 h-16 rounded-full bg-gray-100 dark:bg-gray-800 overflow-hidden">
                     {preview ? (
                       <img src={preview} alt="Preview" className="w-full h-full object-cover" />
                     ) : (
                       <div className="w-full h-full" />
                     )}
                   </div>
-                  <label className="px-3 py-2 bg-gray-100 hover:bg-gray-200 rounded-lg text-sm cursor-pointer">
+                  <label className="px-3 py-2 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 rounded-lg text-sm cursor-pointer">
                     Selecionar imagem
                     <input
                       type="file"
@@ -159,7 +174,7 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({ currentName, curren
               </div>
 
               <div className="flex justify-end space-x-3 pt-2">
-                <button type="button" onClick={onClose} className="px-4 py-2 rounded-lg text-gray-700 bg-gray-100 hover:bg-gray-200">Cancelar</button>
+                <button type="button" onClick={onClose} className="px-4 py-2 rounded-lg text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700">Cancelar</button>
                 <button type="submit" disabled={isSubmitting} className="px-4 py-2 rounded-lg text-white bg-primary-600 hover:bg-primary-700 disabled:opacity-50">
                   {isSubmitting ? 'Salvando...' : 'Salvar'}
                 </button>

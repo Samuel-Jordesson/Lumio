@@ -10,6 +10,7 @@ interface User {
   name: string
   avatar?: string
   bio?: string
+  theme?: 'light' | 'dark'
   followersCount: number
   followingCount: number
   postsCount: number

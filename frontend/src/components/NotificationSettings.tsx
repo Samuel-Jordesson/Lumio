@@ -42,8 +42,8 @@ const NotificationSettings = () => {
   if (!isSupported) {
     return (
       <div className="text-center py-8">
-        <BellOff className="w-12 h-12 text-gray-400 mx-auto mb-2" />
-        <p className="text-gray-600">Seu navegador não suporta notificações</p>
+        <BellOff className="w-12 h-12 text-gray-400 dark:text-gray-500 mx-auto mb-2" />
+        <p className="text-gray-600 dark:text-gray-400">Seu navegador não suporta notificações</p>
       </div>
     );
   }
@@ -51,7 +51,7 @@ const NotificationSettings = () => {
   return (
     <div className="space-y-4">
       {/* Status da permissão */}
-      <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+      <div className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
         <span className="font-medium">Status</span>
         <div className="flex items-center gap-2">
           {permission.granted ? (
@@ -88,7 +88,7 @@ const NotificationSettings = () => {
       {permission.granted && (
         <button
           onClick={handleTestNotification}
-          className="w-full bg-gray-100 text-gray-900 py-2 px-4 rounded-lg hover:bg-gray-200 flex items-center justify-center gap-2"
+          className="w-full bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-gray-100 py-2 px-4 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-700 flex items-center justify-center gap-2"
         >
           <Bell className="w-4 h-4" />
           Enviar notificação de teste
@@ -104,7 +104,7 @@ const NotificationSettings = () => {
         </div>
       )}
 
-      <div className="text-sm text-gray-600 space-y-2 pt-2">
+      <div className="text-sm text-gray-600 dark:text-gray-400 space-y-2 pt-2">
         <p>
           <strong>Mensagens:</strong> receba um alerta quando alguém te enviar uma mensagem.
         </p>

@@ -23,18 +23,18 @@ const MobileHeader: React.FC<MobileHeaderProps> = ({
   const navigate = useNavigate()
 
   return (
-    <header className="md:hidden fixed top-0 left-0 right-0 bg-white border-b border-gray-200 px-4 py-3 z-40 mobile-header">
-      <div className="flex items-center justify-between">
+    <header className="md:hidden fixed top-0 left-0 right-0 h-16 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 px-4 z-40 mobile-header">
+      <div className="flex items-center justify-between h-full">
         {/* Logo ou título */}
         <div className="flex items-center space-x-3">
           {onMenuClick && (
             <button onClick={onMenuClick} className="p-1">
-              <Menu className="w-6 h-6 text-gray-600" />
+              <Menu className="w-6 h-6 text-gray-600 dark:text-gray-400" />
             </button>
           )}
           <div className="flex items-center">
             {title ? (
-              <h1 className="text-lg font-semibold text-gray-900">{title}</h1>
+              <h1 className="text-lg font-semibold text-gray-900 dark:text-gray-100">{title}</h1>
             ) : (
               <Logo
                 size="md"
@@ -69,17 +69,17 @@ const MobileHeader: React.FC<MobileHeaderProps> = ({
             
             {showUserMenu && (
               <>
-                <div className="absolute right-0 top-10 bg-white border border-gray-200 rounded-lg shadow-lg py-2 min-w-[160px] z-50">
-                  <div className="px-4 py-2 border-b border-gray-200">
-                    <p className="text-sm font-medium text-gray-900">{user?.name}</p>
-                    <p className="text-xs text-gray-500">@{user?.username}</p>
+                <div className="absolute right-0 top-10 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-lg shadow-lg py-2 min-w-[160px] z-50">
+                  <div className="px-4 py-2 border-b border-gray-200 dark:border-gray-800">
+                    <p className="text-sm font-medium text-gray-900 dark:text-gray-100">{user?.name}</p>
+                    <p className="text-xs text-gray-500 dark:text-gray-400">@{user?.username}</p>
                   </div>
                   <button
                     onClick={() => {
                       navigate(`/profile/${user?.username}`)
                       setShowUserMenu(false)
                     }}
-                    className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
+                    className="w-full text-left px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
                   >
                     Ver perfil
                   </button>
@@ -88,7 +88,7 @@ const MobileHeader: React.FC<MobileHeaderProps> = ({
                       navigate('/settings')
                       setShowUserMenu(false)
                     }}
-                    className="w-full flex items-center space-x-2 text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
+                    className="w-full flex items-center space-x-2 text-left px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
                   >
                     <Settings className="w-4 h-4" />
                     <span>Configurações</span>
@@ -98,7 +98,7 @@ const MobileHeader: React.FC<MobileHeaderProps> = ({
                       logout()
                       setShowUserMenu(false)
                     }}
-                    className="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-gray-50"
+                    className="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-gray-50 dark:hover:bg-gray-800"
                   >
                     Sair
                   </button>

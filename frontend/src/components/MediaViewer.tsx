@@ -86,7 +86,7 @@ const MediaViewer: React.FC<MediaViewerProps> = ({
           <button
             onClick={addSticker}
             disabled={isAdding}
-            className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white text-gray-900 font-medium hover:bg-gray-100 disabled:opacity-50"
+            className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 font-medium hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-50"
           >
             <Plus className="w-4 h-4" />
             {isAdding ? 'Adicionando...' : 'Adicionar'}

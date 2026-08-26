@@ -1,59 +1,45 @@
 import { NavLink } from 'react-router-dom'
-import { Home, User, MessageCircle, Compass, Plus } from 'lucide-react'
+import { Home, User, MessageCircle, Compass, Globe } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 
-interface MobileBottomNavProps {
-  onNewPost: () => void
-}
-
-const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ onNewPost }) => {
+const MobileBottomNav = () => {
   const { user } = useAuth()
 
+  // O botão de post saiu daqui: o compositor agora fica no topo do feed, como
+  // no desktop. A vaga foi para o Chat geral.
   const navItems = [
     { path: '/', icon: Home, label: 'Início' },
     { path: '/explore', icon: Compass, label: 'Explorar' },
+    { path: '/chat', icon: Globe, label: 'Chat geral' },
     { path: '/messages', icon: MessageCircle, label: 'Mensagens' },
-    { path: `/profile/${user?.username}`, icon: User, label: 'Perfil' },
+    { path: `/profile/${user?.username}`, icon: User, label: 'Perfil' }
   ]
 
   return (
-    <div className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 z-50 animate-slide-in-up mobile-bottom-nav">
-      <div className="flex items-center justify-around py-2 stagger-fade-in">
-        {navItems.map((item, index) => (
+    <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-800 z-50 mobile-bottom-nav">
+      <div className="flex items-stretch justify-around py-1">
+        {navItems.map((item) => (
           <NavLink
             key={item.path}
             to={item.path}
-            style={{ animationDelay: `${index * 0.1}s` }}
             className={({ isActive }) =>
-              `flex flex-col items-center justify-center p-2 rounded-lg transition-all duration-300 min-w-0 hover:scale-110 ${
+              `flex flex-col items-center justify-center gap-1 px-1 py-2 min-w-0 flex-1 ${
                 isActive
-                  ? 'text-primary-600 scale-110'
-                  : 'text-gray-600 hover:text-gray-900'
+                  ? 'text-primary-600'
+                  : 'text-gray-500 dark:text-gray-400'
               }`
             }
           >
             {({ isActive }) => (
               <>
-                <item.icon className={`w-6 h-6 transition-transform duration-200 ${isActive ? 'animate-bounce-gentle' : ''}`} />
-                <span className="text-xs mt-1 font-medium">{item.label}</span>
+                <item.icon className="w-6 h-6 shrink-0" strokeWidth={isActive ? 2.5 : 1.75} />
+                <span className="text-[11px] leading-none truncate max-w-full">{item.label}</span>
               </>
             )}
           </NavLink>
         ))}
-        
-        {/* Botão de criar post no meio */}
-        <button
-          onClick={onNewPost}
-          style={{ animationDelay: '0.4s' }}
-          className="flex flex-col items-center justify-center p-2 text-primary-600 hover:text-primary-700 transition-all duration-300 hover:scale-110"
-        >
-          <div className="bg-primary-600 text-white rounded-full p-2 hover:bg-primary-700 transition-all duration-300 hover:scale-110 hover:shadow-lg hover-glow">
-            <Plus className="w-6 h-6 transition-transform duration-200 hover:rotate-90" />
-          </div>
-          <span className="text-xs mt-1 font-medium">Post</span>
-        </button>
       </div>
-    </div>
+    </nav>
   )
 }
 

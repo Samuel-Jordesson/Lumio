@@ -31,7 +31,7 @@ class ErrorBoundary extends Component<Props, State> {
       }
 
       return (
-        <div className="min-h-screen flex items-center justify-center bg-gray-50 p-4">
+        <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-800 p-4">
           <div className="max-w-md w-full text-center">
             <div className="mb-4">
               <img 
@@ -39,17 +39,17 @@ class ErrorBoundary extends Component<Props, State> {
                 alt="Lumio" 
                 className="w-16 h-16 mx-auto mb-4"
               />
-              <h1 className="text-2xl font-bold text-gray-900 mb-2">
+              <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-2">
                 Ops! Algo deu errado
               </h1>
-              <p className="text-gray-600 mb-4">
+              <p className="text-gray-600 dark:text-gray-400 mb-4">
                 Ocorreu um erro inesperado. Tente recarregar a página.
               </p>
               
               {/* Debug info only in development */}
               {import.meta.env.DEV && this.state.error && (
                 <details className="mt-4 text-left">
-                  <summary className="cursor-pointer text-sm text-gray-500">
+                  <summary className="cursor-pointer text-sm text-gray-500 dark:text-gray-400">
                     Detalhes do erro (desenvolvimento)
                   </summary>
                   <pre className="mt-2 text-xs text-red-600 bg-red-50 p-2 rounded overflow-auto">

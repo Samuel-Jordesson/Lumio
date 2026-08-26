@@ -86,7 +86,7 @@ npm install
 
 ```bash
 cd backend
-
+ 
 # Criar arquivo .env
 echo 'DATABASE_URL="file:./dev.db"
 JWT_SECRET="socialbc-super-secret-key-change-in-production"

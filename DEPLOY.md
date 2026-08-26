@@ -78,6 +78,34 @@ somem a cada novo deploy (o container é recriado do zero). Duas saídas:
 Posts antigos com imagens em Base64 continuam funcionando: o backend devolve os
 dois formatos e o frontend renderiza ambos.
 
+## 4.2 Chamadas de voz e vídeo
+
+Áudio e vídeo trafegam **direto entre os navegadores** (WebRTC). O servidor só
+encaminha a sinalização pelo Socket.io, então não há custo de banda por chamada.
+
+Dois pontos que valem atenção:
+
+1. **HTTPS é obrigatório.** `getUserMedia` (acesso a microfone e câmera) só
+   funciona em contexto seguro. Em `localhost` funciona; em produção, sem HTTPS
+   o navegador nem pede permissão. Vercel e Railway já servem por HTTPS.
+2. **Só STUN configurado.** Hoje usamos STUN público, que resolve a maioria das
+   redes domésticas. Em NAT mais restritivo (parte das operadoras móveis e redes
+   corporativas) a conexão não se estabelece e seria preciso um servidor **TURN**,
+   que retransmite a mídia. TURN consome banda e normalmente é um serviço pago
+   (Twilio, Metered, ou coturn próprio). Os servidores ficam em `ICE_SERVERS`, em
+   [frontend/src/contexts/CallContext.tsx](frontend/src/contexts/CallContext.tsx).
+
+**Chamadas em grupo** (salas de voz do Chat geral) usam topologia em **malha**:
+cada participante abre uma conexão direta com cada um dos outros. Não custa nada
+ao servidor, mas o envio de cada pessoa é multiplicado pelo número de
+participantes. Funciona bem até ~6 pessoas — por isso o limite de 8 em
+[backend/src/lib/voiceRooms.js](backend/src/lib/voiceRooms.js). Para grupos
+maiores o caminho é um **SFU** (servidor que recebe uma cópia e redistribui,
+como LiveKit ou mediasoup).
+
+Uma chamada não sobrevive a um **recarregamento da página** — o estado vive na
+memória do navegador. Navegar dentro do app mantém a chamada ativa.
+
 ## 4.1 CORS
 
 As origens permitidas vivem em [backend/src/lib/cors.js](backend/src/lib/cors.js):

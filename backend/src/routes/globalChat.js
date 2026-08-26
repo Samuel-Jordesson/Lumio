@@ -4,6 +4,7 @@ const prisma = require('../lib/prisma');
 const auth = require('../middleware/auth');
 const { mediaUpload } = require('../middleware/mediaUpload');
 const storage = require('../lib/storage');
+const { voiceCounts } = require('../lib/voiceRooms');
 
 const router = express.Router();
 
@@ -72,16 +73,21 @@ router.get('/rooms', auth, async (req, res) => {
         id: true,
         name: true,
         description: true,
+        type: true,
         createdById: true,
         _count: { select: { messages: true } }
       }
     });
 
+    const inCall = voiceCounts();
+
     res.json(rooms.map((room) => ({
       id: room.id,
       name: room.name,
       description: room.description,
+      type: room.type,
       messagesCount: room._count.messages,
+      inCall: inCall[room.id] || 0,
       isOwner: room.createdById === req.user.id
     })));
   } catch (error) {
@@ -96,7 +102,8 @@ router.get('/rooms', auth, async (req, res) => {
 router.post('/rooms', auth, [
   body('name', 'Dê um nome para o chat').trim().notEmpty().isLength({ max: MAX_ROOM_NAME })
     .withMessage(`O nome pode ter no máximo ${MAX_ROOM_NAME} caracteres`),
-  body('description').optional().trim().isLength({ max: 140 })
+  body('description').optional().trim().isLength({ max: 140 }),
+  body('type').optional().isIn(['text', 'voice']).withMessage('Tipo de chat inválido')
 ], async (req, res) => {
   const errors = validationResult(req);
   if (!errors.isEmpty()) {
@@ -120,9 +127,10 @@ router.post('/rooms', auth, [
       data: {
         name,
         description: (req.body.description || '').trim() || null,
+        type: req.body.type === 'voice' ? 'voice' : 'text',
         createdById: req.user.id
       },
-      select: { id: true, name: true, description: true }
+      select: { id: true, name: true, description: true, type: true }
     });
 
     res.json({ ...room, messagesCount: 0, isOwner: true });

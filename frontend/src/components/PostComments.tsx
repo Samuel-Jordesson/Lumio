@@ -84,15 +84,15 @@ const PostComments: React.FC<PostCommentsProps> = ({ postId, isOpen, onClose }) 
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-      <div className="bg-white rounded-lg w-full max-w-2xl mx-4 max-h-[90vh] flex flex-col overflow-hidden">
+      <div className="bg-white dark:bg-gray-900 rounded-lg w-full max-w-2xl mx-4 max-h-[90vh] flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-gray-200 flex-shrink-0">
-          <h3 className="text-lg font-semibold text-gray-900">
+        <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-gray-800 flex-shrink-0">
+          <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
             Comentários ({comments.length})
           </h3>
           <button
             onClick={onClose}
-            className="text-gray-400 hover:text-gray-600"
+            className="text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-400"
           >
             ✕
           </button>
@@ -101,11 +101,11 @@ const PostComments: React.FC<PostCommentsProps> = ({ postId, isOpen, onClose }) 
         {/* Lista de comentários */}
         <div className="flex-1 overflow-y-auto p-6 space-y-4 min-h-0">
           {isLoading ? (
-            <div className="text-center text-gray-500 py-8">
+            <div className="text-center text-gray-500 dark:text-gray-400 py-8">
               Carregando comentários...
             </div>
           ) : comments.length === 0 ? (
-            <div className="text-center text-gray-500 py-8">
+            <div className="text-center text-gray-500 dark:text-gray-400 py-8">
               Seja o primeiro a comentar!
             </div>
           ) : (
@@ -113,12 +113,12 @@ const PostComments: React.FC<PostCommentsProps> = ({ postId, isOpen, onClose }) 
               <div key={comment.id} className="flex items-start space-x-3">
                 <Avatar name={comment.user.name} src={comment.user.avatar} size={32} />
                 <div className="flex-1">
-                  <div className="bg-gray-100 rounded-lg p-3">
+                  <div className="bg-gray-100 dark:bg-gray-800 rounded-lg p-3">
                     <div className="flex items-center space-x-2 mb-1">
-                      <span className="font-medium text-gray-900 text-sm">
+                      <span className="font-medium text-gray-900 dark:text-gray-100 text-sm">
                         {comment.user.name}
                       </span>
-                      <span className="text-xs text-gray-500">
+                      <span className="text-xs text-gray-500 dark:text-gray-400">
                         {formatDate(comment.createdAt)}
                       </span>
                     </div>
@@ -131,7 +131,7 @@ const PostComments: React.FC<PostCommentsProps> = ({ postId, isOpen, onClose }) 
         </div>
 
         {/* Formulário de novo comentário */}
-        <div className="p-6 border-t border-gray-200 flex-shrink-0">
+        <div className="p-6 border-t border-gray-200 dark:border-gray-800 flex-shrink-0">
           <form onSubmit={handleSubmit} className="flex items-center space-x-2">
             <Avatar name={user?.name} src={user?.avatar} size={32} />
             <div className="flex-1 flex items-center space-x-2">
@@ -140,7 +140,7 @@ const PostComments: React.FC<PostCommentsProps> = ({ postId, isOpen, onClose }) 
                 value={newComment}
                 onChange={(e) => setNewComment(e.target.value)}
                 placeholder="Adicionar um comentário..."
-                className="flex-1 px-3 py-2 border border-gray-300 rounded-full focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                className="flex-1 px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-full focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                 maxLength={500}
               />
               <button

@@ -176,28 +176,28 @@ const Explore = () => {
 
   return (
     <div
-      className={`${isMobile ? '' : 'max-w-2xl border-x border-gray-200'} mx-auto -mt-4 -mb-6 min-h-screen bg-white`}
+      className={`${isMobile ? '' : 'max-w-2xl border-x border-gray-200 dark:border-gray-800'} mx-auto -mt-4 -mb-6 min-h-screen bg-white dark:bg-gray-900`}
     >
       {/* Busca */}
-      <div className="relative p-3 border-b border-gray-200">
-        <Search className="absolute left-7 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4 pointer-events-none" />
+      <div className="relative p-3 border-b border-gray-200 dark:border-gray-800">
+        <Search className="absolute left-7 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500 w-4 h-4 pointer-events-none" />
         <input
           type="text"
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
           placeholder="Pesquisar no Lumio"
-          className="w-full pl-11 pr-4 py-3 text-sm bg-gray-50 border border-gray-200 rounded-xl placeholder:text-gray-400 focus:outline-none focus:bg-white focus:border-gray-400"
+          className="w-full pl-11 pr-4 py-3 text-sm bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-800 rounded-xl placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:outline-none focus:bg-white dark:focus:bg-gray-900 focus:border-gray-400 dark:focus:border-gray-500"
         />
       </div>
 
       {/* Abas */}
-      <div className="sticky top-20 z-20 flex bg-white/90 backdrop-blur border-b border-gray-200">
+      <div className={`sticky ${isMobile ? 'top-16' : 'top-20'} z-20 flex bg-white/90 dark:bg-gray-900/90 backdrop-blur border-b border-gray-200 dark:border-gray-800`}>
         {TABS.map((tab) => (
           <button
             key={tab.key}
             onClick={() => setActiveTab(tab.key)}
-            className={`relative flex-1 py-4 text-body-sm hover:bg-gray-50 ${
-              activeTab === tab.key ? 'text-gray-900 font-semibold' : 'text-gray-500'
+            className={`relative flex-1 py-4 text-body-sm hover:bg-gray-50 dark:hover:bg-gray-800 ${
+              activeTab === tab.key ? 'text-gray-900 dark:text-gray-100 font-semibold' : 'text-gray-500 dark:text-gray-400'
             }`}
           >
             {tab.label}
@@ -209,37 +209,37 @@ const Explore = () => {
       </div>
 
       {isLoading ? (
-        <div className="divide-y divide-gray-200">
+        <div className="divide-y divide-gray-200 dark:divide-gray-800">
           {[...Array(3)].map((_, i) => (
             <div key={i} className="px-4 py-4 animate-pulse">
               <div className="flex items-center space-x-3 mb-3">
-                <div className="w-10 h-10 bg-gray-200 rounded-full" />
+                <div className="w-10 h-10 bg-gray-200 dark:bg-gray-700 rounded-full" />
                 <div className="flex-1">
-                  <div className="h-4 bg-gray-200 rounded w-32 mb-2" />
-                  <div className="h-3 bg-gray-200 rounded w-20" />
+                  <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded w-32 mb-2" />
+                  <div className="h-3 bg-gray-200 dark:bg-gray-700 rounded w-20" />
                 </div>
               </div>
-              <div className="h-4 bg-gray-200 rounded w-3/4" />
+              <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded w-3/4" />
             </div>
           ))}
         </div>
       ) : !results || results.length === 0 ? (
         <div className="px-6 py-16 text-center">
-          <p className="text-body-sm text-gray-500">{emptyMessage()}</p>
+          <p className="text-body-sm text-gray-500 dark:text-gray-400">{emptyMessage()}</p>
         </div>
       ) : activeTab === 'users' ? (
-        <div className="divide-y divide-gray-200">
+        <div className="divide-y divide-gray-200 dark:divide-gray-800">
           {users?.map((user) => (
             <div
               key={user.id}
-              className="px-4 py-4 flex items-center justify-between gap-4 hover:bg-gray-50"
+              className="px-4 py-4 flex items-center justify-between gap-4 hover:bg-gray-50 dark:hover:bg-gray-800"
             >
               <Link to={`/profile/${user.username}`} className="flex items-center space-x-3 min-w-0">
                 <Avatar name={user.name} src={user.avatar} size={48} />
                 <div className="min-w-0">
-                  <p className="text-heading-xs text-gray-900 truncate">{user.name}</p>
-                  <p className="text-body-sm text-gray-500 truncate">@{user.username}</p>
-                  {user.bio && <p className="text-body-sm text-gray-600 truncate">{user.bio}</p>}
+                  <p className="text-heading-xs text-gray-900 dark:text-gray-100 truncate">{user.name}</p>
+                  <p className="text-body-sm text-gray-500 dark:text-gray-400 truncate">@{user.username}</p>
+                  {user.bio && <p className="text-body-sm text-gray-600 dark:text-gray-400 truncate">{user.bio}</p>}
                   <p className="text-caption">
                     {user.followersCount} seguidores • {user.postsCount} posts
                   </p>
@@ -252,7 +252,7 @@ const Explore = () => {
                     onClick={() => handleFollow(user)}
                     className={`px-4 py-2 rounded-xl text-body-sm font-medium ${
                       user.isFollowing
-                        ? 'bg-gray-100 text-gray-900 hover:bg-gray-200'
+                        ? 'bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-gray-100 hover:bg-gray-200 dark:hover:bg-gray-700'
                         : 'bg-primary-600 text-white hover:bg-primary-700'
                     }`}
                   >
@@ -261,7 +261,7 @@ const Explore = () => {
                   <button
                     onClick={() => handleMessage(user)}
                     title={`Conversar com ${user.name}`}
-                    className="p-2 rounded-xl text-gray-500 hover:text-gray-900 hover:bg-gray-100"
+                    className="p-2 rounded-xl text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-800"
                   >
                     <MessageCircle className="w-5 h-5" />
                   </button>
@@ -271,16 +271,16 @@ const Explore = () => {
           ))}
         </div>
       ) : (
-        <div className="divide-y divide-gray-200">
+        <div className="divide-y divide-gray-200 dark:divide-gray-800">
           {posts?.map((post) => (
-            <article key={post.id} className="px-4 py-4 hover:bg-gray-50">
+            <article key={post.id} className="px-4 py-4 hover:bg-gray-50 dark:hover:bg-gray-800">
               <Link
                 to={`/profile/${post.author.username}`}
                 className="flex items-center space-x-3 mb-3"
               >
                 <Avatar name={post.author.name} src={post.author.avatar} size={40} />
                 <div className="min-w-0">
-                  <p className="text-heading-xs text-gray-900 truncate">{post.author.name}</p>
+                  <p className="text-heading-xs text-gray-900 dark:text-gray-100 truncate">{post.author.name}</p>
                   <p className="text-caption">
                     @{post.author.username} • {formatDate(post.createdAt)}
                   </p>
@@ -288,15 +288,15 @@ const Explore = () => {
               </Link>
 
               <div className="mb-3">
-                <p className="text-body-md text-gray-900 whitespace-pre-wrap leading-relaxed">
+                <p className="text-body-md text-gray-900 dark:text-gray-100 whitespace-pre-wrap leading-relaxed">
                   {post.content}
                 </p>
                 <PostMedia media={post.media} images={post.images} />
               </div>
 
-              <div className="flex items-center space-x-6 pt-1 text-body-sm text-gray-500">
+              <div className="flex items-center space-x-6 pt-1 text-body-sm text-gray-500 dark:text-gray-400">
                 <span>{post.likesCount} curtidas</span>
-                <button onClick={() => setCommentsPostId(post.id)} className="hover:text-gray-900">
+                <button onClick={() => setCommentsPostId(post.id)} className="hover:text-gray-900 dark:hover:text-gray-100">
                   {post.commentsCount} comentários
                 </button>
               </div>

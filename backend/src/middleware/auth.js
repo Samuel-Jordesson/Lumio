@@ -19,6 +19,7 @@ const auth = async (req, res, next) => {
         username: true,
         name: true,
         avatar: true,
+        theme: true,
         bio: true,
         createdAt: true
       }

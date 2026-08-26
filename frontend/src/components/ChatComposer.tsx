@@ -182,17 +182,17 @@ const ChatComposer: React.FC<ChatComposerProps> = ({
   const canSend = (content.trim().length > 0 || !!image) && !isSending && !disabled
 
   return (
-    <div className="border-t border-gray-200">
+    <div className="border-t border-gray-200 dark:border-gray-800">
       {image && (
         <div className="px-4 pt-3 flex items-center gap-2">
           {preview && image.type.startsWith('image/') ? (
             <img
               src={preview}
               alt="Imagem selecionada"
-              className="h-20 w-20 object-cover rounded-xl border border-gray-200"
+              className="h-20 w-20 object-cover rounded-xl border border-gray-200 dark:border-gray-800"
             />
           ) : (
-            <div className="px-3 py-2 rounded-xl border border-gray-200 text-body-sm text-gray-700 truncate max-w-xs">
+            <div className="px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-800 text-body-sm text-gray-700 dark:text-gray-300 truncate max-w-xs">
               {image.name}
             </div>
           )}
@@ -200,7 +200,7 @@ const ChatComposer: React.FC<ChatComposerProps> = ({
             onClick={clearImage}
             title="Remover imagem"
             aria-label="Remover imagem"
-            className="p-1 rounded-lg text-gray-500 hover:text-gray-900 hover:bg-gray-100"
+            className="p-1 rounded-lg text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-800"
           >
             <X className="w-4 h-4" />
           </button>
@@ -215,18 +215,18 @@ const ChatComposer: React.FC<ChatComposerProps> = ({
             title="Anexar"
             aria-label="Anexar"
             aria-expanded={menuOpen}
-            className="p-2 rounded-xl text-gray-500 hover:text-gray-900 hover:bg-gray-100 disabled:opacity-50"
+            className="p-2 rounded-xl text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-50"
           >
             <Plus className="w-5 h-5" />
           </button>
 
           {menuOpen && (
-            <div className="absolute bottom-12 left-0 w-48 bg-white border border-gray-200 rounded-xl shadow-sm py-1 z-30">
+            <div className="absolute bottom-12 left-0 w-48 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl shadow-sm py-1 z-30">
               {ATTACHMENTS.map((item) => (
                 <button
                   key={item.key}
                   onClick={() => openPicker(item)}
-                  className="w-full flex items-center gap-3 px-3 py-2 text-left text-body-sm text-gray-900 hover:bg-gray-50"
+                  className="w-full flex items-center gap-3 px-3 py-2 text-left text-body-sm text-gray-900 dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-gray-800"
                 >
                   <item.icon className="w-4 h-4 shrink-0" />
                   <span className="flex-1">{item.label}</span>
@@ -253,19 +253,19 @@ const ChatComposer: React.FC<ChatComposerProps> = ({
             title="Figurinhas"
             aria-label="Figurinhas"
             aria-expanded={stickersOpen}
-            className="p-2 rounded-xl text-gray-500 hover:text-gray-900 hover:bg-gray-100 disabled:opacity-50"
+            className="p-2 rounded-xl text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-50"
           >
             <Smile className="w-5 h-5" />
           </button>
 
           {stickersOpen && (
-            <div className="absolute bottom-12 left-0 w-72 bg-white border border-gray-200 rounded-xl shadow-sm p-3 z-30">
+            <div className="absolute bottom-12 left-0 w-72 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl shadow-sm p-3 z-30">
               <div className="flex items-center justify-between mb-2">
-                <span className="text-body-sm font-medium text-gray-900">Figurinhas</span>
+                <span className="text-body-sm font-medium text-gray-900 dark:text-gray-100">Figurinhas</span>
                 <button
                   onClick={() => stickerInputRef.current?.click()}
                   disabled={isAddingSticker}
-                  className="flex items-center gap-1 px-2 py-1 rounded-lg text-caption text-gray-600 hover:bg-gray-100 disabled:opacity-50"
+                  className="flex items-center gap-1 px-2 py-1 rounded-lg text-caption text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-50"
                 >
                   <Plus className="w-4 h-4" />
                   {isAddingSticker ? 'Enviando...' : 'Nova'}
@@ -273,7 +273,7 @@ const ChatComposer: React.FC<ChatComposerProps> = ({
               </div>
 
               {stickers.length === 0 ? (
-                <p className="py-6 text-center text-body-sm text-gray-500">
+                <p className="py-6 text-center text-body-sm text-gray-500 dark:text-gray-400">
                   Você ainda não tem figurinhas. Toque em "Nova" e escolha uma imagem.
                 </p>
               ) : (
@@ -283,7 +283,7 @@ const ChatComposer: React.FC<ChatComposerProps> = ({
                       <button
                         onClick={() => sendSticker(sticker)}
                         title="Enviar figurinha"
-                        className="w-full aspect-square rounded-lg hover:bg-gray-100 p-1"
+                        className="w-full aspect-square rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 p-1"
                       >
                         <img
                           src={sticker.image}
@@ -295,7 +295,7 @@ const ChatComposer: React.FC<ChatComposerProps> = ({
                         onClick={() => removeSticker(sticker.id)}
                         title="Apagar figurinha"
                         aria-label="Apagar figurinha"
-                        className="absolute -top-1 -right-1 p-1 rounded-full bg-white border border-gray-200 text-gray-400 hover:text-red-600 opacity-0 group-hover:opacity-100"
+                        className="absolute -top-1 -right-1 p-1 rounded-full bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 text-gray-400 dark:text-gray-500 hover:text-red-600 opacity-0 group-hover:opacity-100"
                       >
                         <Trash2 className="w-3 h-3" />
                       </button>
@@ -328,7 +328,7 @@ const ChatComposer: React.FC<ChatComposerProps> = ({
           maxLength={500}
           disabled={disabled}
           placeholder={placeholder}
-          className="flex-1 px-3 py-2 text-sm bg-gray-50 border border-gray-200 rounded-xl placeholder:text-gray-400 focus:outline-none focus:bg-white focus:border-gray-400 disabled:opacity-50"
+          className="flex-1 px-3 py-2 text-sm bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-800 rounded-xl placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:outline-none focus:bg-white dark:focus:bg-gray-900 focus:border-gray-400 dark:focus:border-gray-500 disabled:opacity-50"
         />
 
         <button

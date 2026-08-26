@@ -39,7 +39,9 @@ const PostMedia: React.FC<PostMediaProps> = ({ media, images }) => {
             key={`${item.url}-${index}`}
             item={item}
             onOpenImage={setViewing}
-            // Um arquivo solto não precisa esticar; vídeo e imagem sim.
+            // Sozinho, o anexo respeita a proporção original. Em grade, imagens
+            // são recortadas em altura fixa para as colunas ficarem alinhadas.
+            cropToFit={!isSingle}
             className={item.kind === 'file' && !isSingle ? 'col-span-2' : ''}
           />
         ))}

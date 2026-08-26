@@ -89,15 +89,15 @@ const EditPostModal: React.FC<EditPostModalProps> = ({ post, onClose, onSuccess 
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-      <div className={`bg-white rounded-lg w-full ${isMobile ? 'mx-2 max-h-[95vh]' : 'max-w-2xl mx-4 max-h-[90vh]'} overflow-y-auto`}>
+      <div className={`bg-white dark:bg-gray-900 rounded-lg w-full ${isMobile ? 'mx-2 max-h-[95vh]' : 'max-w-2xl mx-4 max-h-[90vh]'} overflow-y-auto`}>
         <div className={`${isMobile ? 'p-4' : 'p-6'}`}>
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-xl font-semibold text-gray-900">Editar Post</h2>
+            <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-100">Editar Post</h2>
             <button
               onClick={onClose}
-              className="p-2 hover:bg-gray-100 rounded-full transition-colors"
+              className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition-colors"
             >
-              <X className="w-5 h-5 text-gray-500" />
+              <X className="w-5 h-5 text-gray-500 dark:text-gray-400" />
             </button>
           </div>
 
@@ -109,7 +109,7 @@ const EditPostModal: React.FC<EditPostModalProps> = ({ post, onClose, onSuccess 
                   maxLength: { value: 500, message: 'Máximo 500 caracteres' } 
                 })}
                 placeholder="O que você está pensando?"
-                className="w-full p-4 border border-gray-300 rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                className="w-full p-4 border border-gray-300 dark:border-gray-700 rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                 rows={4}
               />
               {errors.content && (
@@ -121,7 +121,7 @@ const EditPostModal: React.FC<EditPostModalProps> = ({ post, onClose, onSuccess 
             {keepExistingImages && post.images && post.images.length > 0 && (
               <div className="mb-4">
                 <div className="flex items-center justify-between mb-2">
-                  <h3 className="text-sm font-medium text-gray-700">Imagens atuais:</h3>
+                  <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300">Imagens atuais:</h3>
                   <button
                     type="button"
                     onClick={() => setKeepExistingImages(false)}
@@ -147,7 +147,7 @@ const EditPostModal: React.FC<EditPostModalProps> = ({ post, onClose, onSuccess 
             {/* Preview das novas imagens */}
             {images.length > 0 && (
               <div className="mb-4">
-                <h3 className="text-sm font-medium text-gray-700 mb-2">Novas imagens:</h3>
+                <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Novas imagens:</h3>
                 <div className="grid grid-cols-2 gap-2">
                   {images.map((image, index) => (
                     <div key={index} className="relative">
@@ -170,7 +170,7 @@ const EditPostModal: React.FC<EditPostModalProps> = ({ post, onClose, onSuccess 
             )}
 
             {/* Ações */}
-            <div className="flex items-center justify-between pt-4 border-t border-gray-200">
+            <div className="flex items-center justify-between pt-4 border-t border-gray-200 dark:border-gray-800">
               <div className="flex items-center space-x-4">
                 <label className="cursor-pointer">
                   <input
@@ -180,7 +180,7 @@ const EditPostModal: React.FC<EditPostModalProps> = ({ post, onClose, onSuccess 
                     onChange={handleImageUpload}
                     className="hidden"
                   />
-                  <div className="flex items-center space-x-2 text-gray-500 hover:text-primary-600 transition-colors">
+                  <div className="flex items-center space-x-2 text-gray-500 dark:text-gray-400 hover:text-primary-600 transition-colors">
                     <ImageIcon className="w-5 h-5" />
                     <span className="text-sm">
                       {images.length > 0 ? 'Trocar fotos' : 'Adicionar fotos'}
@@ -193,7 +193,7 @@ const EditPostModal: React.FC<EditPostModalProps> = ({ post, onClose, onSuccess 
                 <button
                   type="button"
                   onClick={onClose}
-                  className="px-4 py-2 text-gray-600 hover:text-gray-800 transition-colors"
+                  className="px-4 py-2 text-gray-600 dark:text-gray-400 hover:text-gray-800 transition-colors"
                 >
                   Cancelar
                 </button>

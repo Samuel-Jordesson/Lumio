@@ -2,9 +2,12 @@ import { useState } from 'react'
 import { useMutation, useQueryClient } from 'react-query'
 import { api } from '../services/api'
 import { useAuth } from '../contexts/AuthContext'
-import { Lock, Mail, User, Eye, EyeOff, Bell, LogOut } from 'lucide-react'
+import { Lock, Mail, User, Eye, EyeOff, Bell, LogOut, Palette, Check, Video } from 'lucide-react'
 import useIsMobile from '../hooks/useIsMobile'
+import ConfirmDialog from '../components/ConfirmDialog'
+import { useTheme, Theme } from '../contexts/ThemeContext'
 import NotificationSettings from '../components/NotificationSettings'
+import MediaPermissions from '../components/MediaPermissions'
 import toast from 'react-hot-toast'
 
 interface PasswordForm {
@@ -23,14 +26,31 @@ interface UsernameForm {
   password: string
 }
 
-type Section = 'password' | 'email' | 'username' | 'notifications'
+type Section = 'password' | 'email' | 'username' | 'notifications' | 'theme' | 'media'
 
 const SECTIONS = [
   { key: 'password', label: 'Senha', icon: Lock },
   { key: 'email', label: 'Email', icon: Mail },
   { key: 'username', label: 'Usuário', icon: User },
-  { key: 'notifications', label: 'Notificações', icon: Bell }
+  { key: 'notifications', label: 'Notificações', icon: Bell },
+  { key: 'theme', label: 'Tema', icon: Palette },
+  { key: 'media', label: 'Chamadas', icon: Video }
 ] as const
+
+const THEMES: { key: Theme; label: string; description: string; swatch: string }[] = [
+  {
+    key: 'light',
+    label: 'Claro',
+    description: 'Fundo branco, o padrão do Lumio.',
+    swatch: 'bg-white border-gray-300'
+  },
+  {
+    key: 'dark',
+    label: 'Escuro',
+    description: 'Fundo escuro, mais confortável à noite.',
+    swatch: 'bg-gray-900 border-gray-700'
+  }
+]
 
 const Settings = () => {
   const [activeSection, setActiveSection] = useState<Section>('password')
@@ -61,6 +81,8 @@ const Settings = () => {
   const { user, logout } = useAuth()
   const queryClient = useQueryClient()
   const isMobile = useIsMobile()
+  const [confirmLogout, setConfirmLogout] = useState(false)
+  const { theme, setTheme } = useTheme()
 
   // Mutations
   const changePasswordMutation = useMutation(
@@ -156,22 +178,22 @@ const Settings = () => {
     setShowPasswords(prev => ({ ...prev, [field]: !prev[field] }))
   }
 
+  // Mesmo layout do chat geral: o menu da página encosta na sidebar principal
+  // e o conteúdo ocupa todo o resto da largura.
   return (
     <div
-      className={`${isMobile ? '' : 'max-w-4xl border-x border-gray-200'} mx-auto -mt-4 -mb-6 min-h-screen bg-white`}
+      className={`${
+        isMobile ? '-mx-4 -mt-4 -mb-20 h-[calc(100vh-128px)]' : '-mx-6 -mt-4 -mb-6 h-[calc(100vh-80px)]'
+      } flex bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-800`}
     >
-      <div className="px-4 py-4 border-b border-gray-200">
-        <h1 className="text-heading-sm text-gray-900">Configurações</h1>
-      </div>
-
-      {/* Menu vertical à esquerda + conteúdo à direita. No mobile ele vira
-          uma faixa rolável no topo, porque não há largura para as duas colunas. */}
-      <div className={isMobile ? '' : 'flex items-start'}>
+      {/* No mobile o menu vira uma faixa rolável no topo, porque não há largura
+          para as duas colunas. */}
+      <div className={isMobile ? 'flex-1 flex flex-col min-w-0' : 'contents'}>
         <nav
           className={
             isMobile
-              ? 'flex gap-1 overflow-x-auto px-2 py-2 border-b border-gray-200'
-              : 'w-52 shrink-0 p-2 border-r border-gray-200 space-y-1 sticky top-20'
+              ? 'flex gap-1 overflow-x-auto px-2 py-2 border-b border-gray-200 dark:border-gray-800'
+              : 'w-72 shrink-0 p-2 border-r border-gray-200 dark:border-gray-800 space-y-1 overflow-y-auto'
           }
         >
           {SECTIONS.map((section) => (
@@ -182,24 +204,38 @@ const Settings = () => {
                 isMobile ? '' : 'w-full text-left'
               } ${
                 activeSection === section.key
-                  ? 'bg-gray-100 text-gray-900 font-medium'
-                  : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
+                  ? 'bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-gray-100 font-medium'
+                  : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:text-gray-100'
               }`}
             >
               <section.icon className="w-4 h-4 shrink-0" />
               <span>{section.label}</span>
             </button>
           ))}
+
+          <button
+            onClick={() => setConfirmLogout(true)}
+            className={`flex items-center gap-3 px-3 py-2 rounded-xl text-body-sm whitespace-nowrap text-red-600 hover:bg-red-50 ${
+              isMobile ? '' : 'w-full text-left'
+            }`}
+          >
+            <LogOut className="w-4 h-4 shrink-0" />
+            <span>Sair</span>
+          </button>
         </nav>
 
-        <div className="flex-1 min-w-0 px-4 py-5">
+        <div className="flex-1 min-w-0 overflow-y-auto px-6 py-5">
+          {/* A coluna é larga, mas o formulário fica limitado: campos de senha
+              esticados por toda a tela são desconfortáveis de preencher. */}
+          <div className="max-w-xl">
+            <h1 className="text-heading-sm text-gray-900 dark:text-gray-100 mb-5">Configurações</h1>
             {/* Alterar Senha */}
             {activeSection === 'password' && (
               <div className="h-full flex flex-col">
-                <h3 className="text-lg font-semibold text-gray-900 mb-4">Alterar Senha</h3>
+                <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">Alterar Senha</h3>
                 <form onSubmit={handlePasswordSubmit} className="flex-1 flex flex-col space-y-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                       Senha Atual
                     </label>
                     <div className="relative">
@@ -207,13 +243,13 @@ const Settings = () => {
                         type={showPasswords.current ? 'text' : 'password'}
                         value={passwordForm.currentPassword}
                         onChange={(e) => setPasswordForm(prev => ({ ...prev, currentPassword: e.target.value }))}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                         required
                       />
                       <button
                         type="button"
                         onClick={() => togglePasswordVisibility('current')}
-                        className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                        className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-400"
                       >
                         {showPasswords.current ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                       </button>
@@ -221,7 +257,7 @@ const Settings = () => {
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                       Nova Senha
                     </label>
                     <div className="relative">
@@ -229,14 +265,14 @@ const Settings = () => {
                         type={showPasswords.new ? 'text' : 'password'}
                         value={passwordForm.newPassword}
                         onChange={(e) => setPasswordForm(prev => ({ ...prev, newPassword: e.target.value }))}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                         required
                         minLength={6}
                       />
                       <button
                         type="button"
                         onClick={() => togglePasswordVisibility('new')}
-                        className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                        className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-400"
                       >
                         {showPasswords.new ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                       </button>
@@ -244,7 +280,7 @@ const Settings = () => {
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                       Confirmar Nova Senha
                     </label>
                     <div className="relative">
@@ -252,14 +288,14 @@ const Settings = () => {
                         type={showPasswords.confirm ? 'text' : 'password'}
                         value={passwordForm.confirmPassword}
                         onChange={(e) => setPasswordForm(prev => ({ ...prev, confirmPassword: e.target.value }))}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                         required
                         minLength={6}
                       />
                       <button
                         type="button"
                         onClick={() => togglePasswordVisibility('confirm')}
-                        className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                        className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-400"
                       >
                         {showPasswords.confirm ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                       </button>
@@ -282,28 +318,28 @@ const Settings = () => {
             {/* Alterar Email */}
             {activeSection === 'email' && (
               <div className="h-full flex flex-col">
-                <h3 className="text-lg font-semibold text-gray-900 mb-4">Alterar Email</h3>
-                <div className="mb-4 p-3 bg-gray-50 rounded-lg">
-                  <p className="text-sm text-gray-600">Email atual:</p>
-                  <p className="font-medium text-gray-900">{user?.email}</p>
+                <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">Alterar Email</h3>
+                <div className="mb-4 p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
+                  <p className="text-sm text-gray-600 dark:text-gray-400">Email atual:</p>
+                  <p className="font-medium text-gray-900 dark:text-gray-100">{user?.email}</p>
                 </div>
                 
                 <form onSubmit={handleEmailSubmit} className="flex-1 flex flex-col space-y-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                       Novo Email
                     </label>
                     <input
                       type="email"
                       value={emailForm.newEmail}
                       onChange={(e) => setEmailForm(prev => ({ ...prev, newEmail: e.target.value }))}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                      className="w-full px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                       required
                     />
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                       Senha Atual (para confirmar)
                     </label>
                     <div className="relative">
@@ -311,13 +347,13 @@ const Settings = () => {
                         type={showPasswords.email ? 'text' : 'password'}
                         value={emailForm.password}
                         onChange={(e) => setEmailForm(prev => ({ ...prev, password: e.target.value }))}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                         required
                       />
                       <button
                         type="button"
                         onClick={() => togglePasswordVisibility('email')}
-                        className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                        className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-400"
                       >
                         {showPasswords.email ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                       </button>
@@ -340,37 +376,37 @@ const Settings = () => {
             {/* Alterar Username */}
             {activeSection === 'username' && (
               <div className="h-full flex flex-col">
-                <h3 className="text-lg font-semibold text-gray-900 mb-4">Alterar @</h3>
-                <div className="mb-4 p-3 bg-gray-50 rounded-lg">
-                  <p className="text-sm text-gray-600">Username atual:</p>
-                  <p className="font-medium text-gray-900">@{user?.username}</p>
+                <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">Alterar @</h3>
+                <div className="mb-4 p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
+                  <p className="text-sm text-gray-600 dark:text-gray-400">Username atual:</p>
+                  <p className="font-medium text-gray-900 dark:text-gray-100">@{user?.username}</p>
                 </div>
                 
                 <form onSubmit={handleUsernameSubmit} className="flex-1 flex flex-col space-y-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                       Novo Username
                     </label>
                     <div className="relative">
-                      <span className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500">@</span>
+                      <span className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500 dark:text-gray-400">@</span>
                       <input
                         type="text"
                         value={usernameForm.newUsername}
                         onChange={(e) => setUsernameForm(prev => ({ ...prev, newUsername: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '') }))}
-                        className="w-full pl-8 pr-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                        className="w-full pl-8 pr-3 py-2 border border-gray-300 dark:border-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                         placeholder="novo_username"
                         required
                         minLength={3}
                         maxLength={20}
                       />
                     </div>
-                    <p className="text-xs text-gray-500 mt-1">
+                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
                       Apenas letras, números e underscore. 3-20 caracteres.
                     </p>
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                       Senha Atual (para confirmar)
                     </label>
                     <div className="relative">
@@ -378,13 +414,13 @@ const Settings = () => {
                         type={showPasswords.username ? 'text' : 'password'}
                         value={usernameForm.password}
                         onChange={(e) => setUsernameForm(prev => ({ ...prev, password: e.target.value }))}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                         required
                       />
                       <button
                         type="button"
                         onClick={() => togglePasswordVisibility('username')}
-                        className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                        className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-400"
                       >
                         {showPasswords.username ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                       </button>
@@ -407,21 +443,70 @@ const Settings = () => {
             {/* Notificações */}
             {activeSection === 'notifications' && (
               <div>
-                <h3 className="text-lg font-semibold text-gray-900 mb-4">Notificações</h3>
+                <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">Notificações</h3>
                 <NotificationSettings />
               </div>
             )}
 
-        {/* Sair: único ponto de logout no desktop. */}
-        <button
-          onClick={logout}
-          className="w-full flex items-center justify-center gap-2 mt-8 py-3 rounded-xl border border-gray-300 text-body-sm font-medium text-red-600 hover:bg-red-50"
-        >
-            <LogOut className="w-4 h-4" />
-            Sair da conta
-          </button>
+            {/* Câmera e microfone */}
+            {activeSection === 'media' && (
+              <div>
+                <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-1">Chamadas</h3>
+                <p className="text-body-sm text-gray-500 dark:text-gray-400 mb-4">
+                  Permissões de microfone e câmera usadas nas chamadas de voz e vídeo.
+                </p>
+                <MediaPermissions />
+              </div>
+            )}
+
+            {/* Tema */}
+            {activeSection === 'theme' && (
+              <div>
+                <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-1">Tema</h3>
+                <p className="text-body-sm text-gray-500 dark:text-gray-400 mb-4">
+                  A escolha fica salva na sua conta e vale em qualquer dispositivo.
+                </p>
+
+                <div className="space-y-2">
+                  {THEMES.map((option) => (
+                    <button
+                      key={option.key}
+                      onClick={() => setTheme(option.key)}
+                      className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl border text-left ${
+                        theme === option.key
+                          ? 'border-primary-600 bg-primary-50 dark:bg-primary-600/10'
+                          : 'border-gray-200 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800'
+                      }`}
+                    >
+                      <span className={`w-9 h-9 rounded-lg border shrink-0 ${option.swatch}`} />
+                      <span className="flex-1 min-w-0">
+                        <span className="block text-body-sm font-medium text-gray-900 dark:text-gray-100">
+                          {option.label}
+                        </span>
+                        <span className="block text-caption">{option.description}</span>
+                      </span>
+                      {theme === option.key && (
+                        <Check className="w-5 h-5 shrink-0 text-primary-600" />
+                      )}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+          </div>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={confirmLogout}
+        title="Sair da conta?"
+        description="Você precisará entrar de novo para acessar o Lumio."
+        confirmText="Sair"
+        cancelText="Cancelar"
+        onConfirm={logout}
+        onClose={() => setConfirmLogout(false)}
+      />
     </div>
   )
 }
