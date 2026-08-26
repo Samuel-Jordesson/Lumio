@@ -1,4 +1,5 @@
 const prisma = require('./prisma');
+const { callXp, awardXp } = require('./xp');
 
 // Chamadas em grupo das salas de voz (estilo Discord).
 //
@@ -25,6 +26,13 @@ function registerVoiceHandlers(io, socket) {
   const leaveRoom = (roomId) => {
     const room = rooms.get(roomId);
     if (!room || !room.has(me)) return;
+
+    // Tempo de chamada rende XP. Contado na saída, porque só aí sabemos quanto
+    // durou — inclusive quando a saída é uma queda de conexão.
+    const { joinedAt } = room.get(me);
+    if (joinedAt) {
+      awardXp(me, callXp((Date.now() - joinedAt) / 1000), io);
+    }
 
     room.delete(me);
     if (room.size === 0) rooms.delete(roomId);
@@ -60,7 +68,7 @@ function registerVoiceHandlers(io, socket) {
     // essas pessoas que quem entra vai mandar oferta.
     const existing = participantsOf(roomId).filter((p) => p.id !== me);
 
-    room.set(me, { socketId: socket.id, user });
+    room.set(me, { socketId: socket.id, user, joinedAt: Date.now() });
     socket.join(`voice:${roomId}`);
 
     socket.emit('voice:peers', { roomId, peers: existing });

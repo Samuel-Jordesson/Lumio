@@ -12,6 +12,7 @@ interface User {
   bio?: string
   theme?: 'light' | 'dark'
   role?: 'user' | 'admin'
+  xp?: number
   followersCount: number
   followingCount: number
   postsCount: number
@@ -26,6 +27,8 @@ interface AuthContextType {
   register: (userData: RegisterData) => Promise<void>
   logout: () => void
   updateProfile: (data: any) => Promise<void>
+  /** Atualiza só o XP, quando o servidor avisa que a pessoa ganhou pontos. */
+  applyXp: (xp: number) => void
 }
 
 interface RegisterData {
@@ -116,6 +119,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }
 
+  const applyXp = (xp: number) => {
+    setUser((current) => (current ? { ...current, xp } : current))
+  }
+
   const logout = () => {
     localStorage.removeItem('token')
     delete api.defaults.headers.common['Authorization']
@@ -151,7 +158,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       login,
       register,
       logout,
-      updateProfile
+      updateProfile,
+      applyXp
     }}>
       {children}
     </AuthContext.Provider>

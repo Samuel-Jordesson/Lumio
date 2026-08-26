@@ -21,6 +21,7 @@ const auth = async (req, res, next) => {
         avatar: true,
         theme: true,
         bio: true,
+        xp: true,
         role: true,
         isBanned: true,
         canMessage: true,

@@ -10,6 +10,8 @@ import toast from 'react-hot-toast'
 import ConfirmDialog from '../components/ConfirmDialog'
 import useIsMobile from '../hooks/useIsMobile'
 import Avatar from '../components/Avatar'
+import LevelBadge from '../components/LevelBadge'
+import { levelFromXp } from '../lib/levels'
 
 interface UserProfile {
   id: string
@@ -20,6 +22,7 @@ interface UserProfile {
   coverImage?: string | null
   bio?: string
   website?: string | null
+  xp?: number
   followersCount: number
   followingCount: number
   postsCount: number
@@ -230,7 +233,10 @@ const Profile = () => {
           </div>
         </div>
 
-        <h1 className="text-heading-md text-gray-900 dark:text-gray-100">{profile.name}</h1>
+        <h1 className="flex items-center gap-2 text-heading-md text-gray-900 dark:text-gray-100">
+          {profile.name}
+          <LevelBadge xp={profile.xp} size={26} />
+        </h1>
         <p className="text-body-sm text-gray-500 dark:text-gray-400">@{profile.username}</p>
 
         {profile.bio && <p className="text-body-md text-gray-900 dark:text-gray-100 mt-3">{profile.bio}</p>}
@@ -256,12 +262,19 @@ const Profile = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-5 mt-3">
+        <div className="flex items-center gap-5 mt-3 flex-wrap">
           {stats.map((stat) => (
             <span key={stat.label} className="text-body-sm text-gray-500 dark:text-gray-400">
               <strong className="font-semibold text-gray-900 dark:text-gray-100">{stat.value}</strong> {stat.label}
             </span>
           ))}
+
+          <span className="text-body-sm text-gray-500 dark:text-gray-400">
+            <strong className="font-semibold text-gray-900 dark:text-gray-100">
+              {levelFromXp(profile.xp)}
+            </strong>{' '}
+            nível
+          </span>
         </div>
       </div>
 

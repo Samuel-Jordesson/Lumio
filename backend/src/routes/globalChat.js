@@ -3,6 +3,7 @@ const { body, validationResult } = require('express-validator');
 const prisma = require('../lib/prisma');
 const auth = require('../middleware/auth');
 const requireCanMessage = require('../middleware/canMessage');
+const { messageXp, awardXp } = require('../lib/xp');
 const { mediaUpload } = require('../middleware/mediaUpload');
 const storage = require('../lib/storage');
 const { voiceCounts } = require('../lib/voiceRooms');
@@ -238,6 +239,13 @@ router.post('/rooms/:roomId/messages', auth, requireCanMessage, mediaUpload('med
     });
 
     const payload = serialize(message);
+
+    // Mensagem rende XP conforme o que ela carrega.
+    await awardXp(
+      req.user.id,
+      messageXp({ content, mediaKind: media ? JSON.parse(media).kind : null, isSticker }),
+      require('../server').io
+    );
 
     // Entrega em tempo real para todos na sala, menos quem enviou — o remetente
     // já insere a mensagem localmente ao receber esta resposta.

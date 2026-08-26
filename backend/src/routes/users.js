@@ -108,6 +108,7 @@ router.get('/:username', auth, async (req, res) => {
         coverImage: true,
         bio: true,
         website: true,
+        xp: true,
         createdAt: true
       }
     });

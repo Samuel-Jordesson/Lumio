@@ -19,6 +19,7 @@ model User {
   bio                      String?
   website                  String?                   // link do perfil (só http/https)
   pushSubscription         String?                   // JSON string da subscription
+  xp                       Int                       @default(0)      // pontos de experiência; o nível é calculado a partir daí
   role                     String                    @default("user") // "user" | "admin"
   isBanned                 Boolean                   @default(false)  // bloqueado: não consegue entrar
   canMessage               Boolean                   @default(true)   // pode enviar mensagens

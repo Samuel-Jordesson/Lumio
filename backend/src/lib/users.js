@@ -12,6 +12,7 @@ const userStatsSelect = {
   username: true,
   avatar: true,
   bio: true,
+  xp: true,
   _count: {
     select: {
       following: true, // seguidores

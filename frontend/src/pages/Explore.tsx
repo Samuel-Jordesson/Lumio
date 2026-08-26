@@ -10,6 +10,7 @@ import PostComments from '../components/PostComments'
 import toast from 'react-hot-toast'
 import useIsMobile from '../hooks/useIsMobile'
 import Avatar from '../components/Avatar'
+import LevelBadge from '../components/LevelBadge'
 import type { MediaItem } from '../components/MediaAttachment'
 
 interface User {
@@ -18,6 +19,7 @@ interface User {
   username: string
   avatar?: string
   bio?: string
+  xp?: number
   followersCount: number
   postsCount: number
   isFollowing: boolean
@@ -32,6 +34,7 @@ interface ExplorePost {
     name: string
     username: string
     avatar?: string
+    xp?: number
   }
   likesCount: number
   commentsCount: number
@@ -237,7 +240,10 @@ const Explore = () => {
               <Link to={`/profile/${user.username}`} className="flex items-center space-x-3 min-w-0">
                 <Avatar name={user.name} src={user.avatar} size={48} />
                 <div className="min-w-0">
-                  <p className="text-heading-xs text-gray-900 dark:text-gray-100 truncate">{user.name}</p>
+                  <p className="flex items-center gap-1.5 text-heading-xs text-gray-900 dark:text-gray-100">
+                    <span className="truncate">{user.name}</span>
+                    <LevelBadge xp={user.xp} size={20} />
+                  </p>
                   <p className="text-body-sm text-gray-500 dark:text-gray-400 truncate">@{user.username}</p>
                   {user.bio && <p className="text-body-sm text-gray-600 dark:text-gray-400 truncate">{user.bio}</p>}
                   <p className="text-caption">
@@ -280,7 +286,10 @@ const Explore = () => {
               >
                 <Avatar name={post.author.name} src={post.author.avatar} size={40} />
                 <div className="min-w-0">
-                  <p className="text-heading-xs text-gray-900 dark:text-gray-100 truncate">{post.author.name}</p>
+                  <p className="flex items-center gap-1.5 text-heading-xs text-gray-900 dark:text-gray-100">
+                    <span className="truncate">{post.author.name}</span>
+                    <LevelBadge xp={post.author.xp} size={20} />
+                  </p>
                   <p className="text-caption">
                     @{post.author.username} • {formatDate(post.createdAt)}
                   </p>

@@ -4,6 +4,7 @@ const prisma = require('../lib/prisma');
 const auth = require('../middleware/auth');
 const { mediaUpload } = require('../middleware/mediaUpload');
 const storage = require('../lib/storage');
+const { postXp, awardXp } = require('../lib/xp');
 const {
   parseMedia,
   parsePagination,
@@ -100,6 +101,11 @@ router.post('/', auth, mediaUpload('media', 10), [
       }
     });
 
+    // Publicar rende XP. Vale pela mídia mais "cara" do post, e nunca derruba
+    // a resposta se falhar.
+    const { io } = require('../server');
+    const progress = await awardXp(req.user.id, postXp(saved), io);
+
     res.json({
       id: post.id,
       content: post.content,
@@ -109,7 +115,8 @@ router.post('/', auth, mediaUpload('media', 10), [
       likesCount: 0,
       commentsCount: 0,
       isLiked: false,
-      createdAt: post.createdAt
+      createdAt: post.createdAt,
+      xpGain: progress
     });
   } catch (error) {
     console.error('Create post error:', error);

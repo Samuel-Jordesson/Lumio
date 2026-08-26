@@ -76,7 +76,7 @@ async function serializePosts(posts, userId) {
 // include compartilhado pelas listagens de post.
 const postInclude = {
   author: {
-    select: { id: true, name: true, username: true, avatar: true }
+    select: { id: true, name: true, username: true, avatar: true, xp: true }
   },
   _count: {
     select: { likes: true, comments: true }

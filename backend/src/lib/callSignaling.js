@@ -1,4 +1,5 @@
 const prisma = require('./prisma');
+const { callXp, awardXp } = require('./xp');
 
 // Sinalização das chamadas de voz/vídeo.
 //
@@ -13,13 +14,36 @@ const userRoom = (userId) => `user:${userId}`;
 
 // Guarda quem está em qual chamada, para poder encerrar quando alguém cai.
 // Em memória mesmo: uma chamada não sobrevive a um restart do servidor.
-const activeCalls = new Map(); // callId -> { callerId, calleeId }
+const activeCalls = new Map(); // callId -> { callerId, calleeId, startedAt }
 
 const callerProfile = (userId) =>
   prisma.user.findUnique({
     where: { id: userId },
     select: { id: true, name: true, username: true, avatar: true }
   });
+
+/**
+ * Encerra a chamada e credita o tempo aos dois lados.
+ *
+ * `startedAt` só existe depois que a chamada foi aceita: tocar sem ninguém
+ * atender não é tempo de conversa e não deve render pontos. Remover a chamada
+ * do mapa antes de creditar garante que dois eventos de encerramento (o
+ * `call:end` de cada lado, por exemplo) não paguem em dobro.
+ */
+function settleCall(io, callId) {
+  const call = activeCalls.get(callId);
+  if (!call) return null;
+
+  activeCalls.delete(callId);
+
+  if (call.startedAt) {
+    const points = callXp((Date.now() - call.startedAt) / 1000);
+    awardXp(call.callerId, points, io);
+    awardXp(call.calleeId, points, io);
+  }
+
+  return call;
+}
 
 function registerCallHandlers(io, socket) {
   const me = socket.userId;
@@ -45,12 +69,17 @@ function registerCallHandlers(io, socket) {
 
   socket.on('call:accept', ({ callId, toUserId, answer }) => {
     if (!callId || !toUserId || !answer) return;
+
+    // A partir daqui a conversa começou de fato; é este instante que conta.
+    const call = activeCalls.get(callId);
+    if (call && !call.startedAt) call.startedAt = Date.now();
+
     io.to(userRoom(toUserId)).emit('call:accepted', { callId, answer });
   });
 
   socket.on('call:decline', ({ callId, toUserId, reason }) => {
     if (!callId || !toUserId) return;
-    activeCalls.delete(callId);
+    activeCalls.delete(callId); // recusada: não houve conversa, não há XP
     io.to(userRoom(toUserId)).emit('call:declined', { callId, reason: reason || 'declined' });
   });
 
@@ -63,7 +92,7 @@ function registerCallHandlers(io, socket) {
 
   socket.on('call:end', ({ callId, toUserId }) => {
     if (!callId) return;
-    activeCalls.delete(callId);
+    settleCall(io, callId);
     if (toUserId) io.to(userRoom(toUserId)).emit('call:ended', { callId });
   });
 
@@ -74,7 +103,7 @@ function registerCallHandlers(io, socket) {
       if (participants.callerId !== me && participants.calleeId !== me) continue;
 
       const other = participants.callerId === me ? participants.calleeId : participants.callerId;
-      activeCalls.delete(callId);
+      settleCall(io, callId);
       io.to(userRoom(other)).emit('call:ended', { callId, reason: 'disconnected' });
     }
   });

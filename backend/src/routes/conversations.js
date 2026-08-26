@@ -3,6 +3,7 @@ const { body, validationResult } = require('express-validator');
 const prisma = require('../lib/prisma');
 const auth = require('../middleware/auth');
 const requireCanMessage = require('../middleware/canMessage');
+const { messageXp, awardXp } = require('../lib/xp');
 const { sendPushNotification } = require('../lib/push');
 const { mediaUpload } = require('../middleware/mediaUpload');
 const storage = require('../lib/storage');
@@ -227,6 +228,14 @@ router.post('/:id/messages', auth, requireCanMessage, mediaUpload('media', 1), [
         }
       }
     });
+
+    // Mensagem rende XP conforme o que ela carrega: texto pouco, foto mais,
+    // vídeo mais ainda.
+    await awardXp(
+      req.user.id,
+      messageXp({ content, mediaKind: media ? JSON.parse(media).kind : null, isSticker }),
+      require('../server').io
+    );
 
     // Emit via socket para todos na conversa
     try {

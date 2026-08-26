@@ -9,6 +9,7 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import useIsMobile from '../hooks/useIsMobile'
 import Avatar from '../components/Avatar'
+import LevelBadge from '../components/LevelBadge'
 import ConfirmDialog from '../components/ConfirmDialog'
 import toast from 'react-hot-toast'
 import type { MediaItem } from '../components/MediaAttachment'
@@ -23,6 +24,7 @@ interface Post {
     name: string
     username: string
     avatar?: string
+    xp?: number
   }
   likesCount: number
   commentsCount: number
@@ -201,7 +203,10 @@ const Feed = () => {
               <Link to={`/profile/${post.author.username}`} className="flex items-center space-x-3">
                 <Avatar name={post.author.name} src={post.author.avatar} size={40} />
                 <div>
-                  <p className="text-heading-xs text-gray-900 dark:text-gray-100">{post.author.name}</p>
+                  <p className="flex items-center gap-1.5 text-heading-xs text-gray-900 dark:text-gray-100">
+                    {post.author.name}
+                    <LevelBadge xp={post.author.xp} size={20} />
+                  </p>
                   <p className="text-caption">
                     @{post.author.username} • {formatDate(post.createdAt)}
                   </p>

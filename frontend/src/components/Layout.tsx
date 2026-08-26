@@ -6,6 +6,7 @@ import MobileBottomNav from './MobileBottomNav'
 import { useState, useEffect } from 'react'
 import CreatePost from './CreatePost'
 import useIsMobile from '../hooks/useIsMobile'
+import useXpSync from '../hooks/useXpSync'
 
 const Layout = () => {
   const [showCreatePost, setShowCreatePost] = useState(false)
@@ -33,6 +34,10 @@ const Layout = () => {
   }
   const [isLoading, setIsLoading] = useState(true)
   const isMobile = useIsMobile()
+
+  // O Layout envolve todas as telas logadas: é o lugar natural para escutar os
+  // pontos, que podem chegar em qualquer uma delas.
+  useXpSync()
 
   // Aguardar detecção de mobile para evitar flash
   useEffect(() => {
