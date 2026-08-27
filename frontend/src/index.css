@@ -435,3 +435,13 @@
 .typing-dot:nth-child(1) { animation-delay: 0s; }
 .typing-dot:nth-child(2) { animation-delay: 0.2s; }
 .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+
+
+/* Tema preto e branco.
+   O filtro fica no <html>, e não no <body>: `filter` transforma o elemento em
+   bloco de contenção para os descendentes `position: fixed`, e no body isso
+   quebraria o menu lateral, o cabeçalho e os modais, que passariam a rolar
+   junto com a página. */
+html.mono {
+  filter: grayscale(1);
+}

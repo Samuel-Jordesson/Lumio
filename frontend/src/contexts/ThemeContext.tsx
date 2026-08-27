@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState, ReactNode } from 'react
 import { api } from '../services/api'
 import { useAuth } from './AuthContext'
 
-export type Theme = 'light' | 'dark'
+export type Theme = 'light' | 'dark' | 'mono'
 
 interface ThemeContextType {
   theme: Theme
@@ -16,17 +16,24 @@ const STORAGE_KEY = 'lumio-theme'
 // O tema vive no perfil (acompanha o usuário em qualquer dispositivo), mas
 // também fica no localStorage para ser aplicado antes de a sessão carregar —
 // sem isso a tela piscaria em branco a cada abertura para quem usa o escuro.
+const THEMES: Theme[] = ['light', 'dark', 'mono']
+
 const readStored = (): Theme => {
   try {
-    const value = localStorage.getItem(STORAGE_KEY)
-    return value === 'dark' ? 'dark' : 'light'
+    const value = localStorage.getItem(STORAGE_KEY) as Theme
+    return THEMES.includes(value) ? value : 'light'
   } catch {
     return 'light'
   }
 }
 
 const apply = (theme: Theme) => {
+  // O preto e branco é o tema claro com a cor drenada por um filtro, e não uma
+  // paleta separada. É o único jeito de alcançar também as cores que vêm em
+  // estilo inline — os avatares e os distintivos de nível — que uma folha de
+  // estilo com classes não conseguiria sobrescrever.
   document.documentElement.classList.toggle('dark', theme === 'dark')
+  document.documentElement.classList.toggle('mono', theme === 'mono')
   try {
     localStorage.setItem(STORAGE_KEY, theme)
   } catch {

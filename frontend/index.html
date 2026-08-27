@@ -39,9 +39,9 @@
     // Aplica o tema salvo antes de qualquer pintura: sem isso a tela piscaria
     // branca a cada abertura para quem usa o tema escuro.
     try {
-      if (localStorage.getItem('lumio-theme') === 'dark') {
-        document.documentElement.classList.add('dark');
-      }
+      var t = localStorage.getItem('lumio-theme');
+      if (t === 'dark') document.documentElement.classList.add('dark');
+      if (t === 'mono') document.documentElement.classList.add('mono');
     } catch (e) {}
   </script>
   <body>

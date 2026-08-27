@@ -51,6 +51,13 @@ const THEMES: { key: Theme; label: string; description: string; swatch: string }
     label: 'Escuro',
     description: 'Fundo escuro, mais confortável à noite.',
     swatch: 'bg-gray-900 border-gray-700'
+  },
+  {
+    key: 'mono',
+    label: 'Preto e branco',
+    description: 'Sem cor nenhuma, nem nas fotos e avatares.',
+    // Meia amostra preta e meia branca, para o nome do tema ficar óbvio.
+    swatch: 'bg-gradient-to-r from-black to-white border-gray-400'
   }
 ]
 

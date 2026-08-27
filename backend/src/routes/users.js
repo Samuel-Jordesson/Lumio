@@ -288,7 +288,7 @@ router.get('/:username/posts', auth, async (req, res) => {
 router.put('/theme', auth, async (req, res) => {
   const { theme } = req.body;
 
-  if (!['light', 'dark'].includes(theme)) {
+  if (!['light', 'dark', 'mono'].includes(theme)) {
     return res.status(400).json({ message: 'Tema inválido.' });
   }
 
