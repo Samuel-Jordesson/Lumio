@@ -437,11 +437,33 @@
 .typing-dot:nth-child(3) { animation-delay: 0.4s; }
 
 
-/* Tema preto e branco.
+/* Tema preto e branco: parte do escuro e drena a cor.
    O filtro fica no <html>, e não no <body>: `filter` transforma o elemento em
    bloco de contenção para os descendentes `position: fixed`, e no body isso
    quebraria o menu lateral, o cabeçalho e os modais, que passariam a rolar
    junto com a página. */
 html.mono {
   filter: grayscale(1);
+}
+
+/* O escuro do Lumio é um cinza-azulado (#111827). Aqui o fundo precisa ser
+   preto de verdade, então as superfícies são forçadas, e o texto vai a branco
+   puro para o contraste não cair junto. */
+html.mono body,
+html.mono .dark\:bg-gray-900,
+html.mono .dark\:bg-gray-950 {
+  background-color: #000 !important;
+}
+
+html.mono .dark\:bg-gray-800 {
+  background-color: #141414 !important;
+}
+
+html.mono .dark\:text-gray-100 {
+  color: #fff !important;
+}
+
+html.mono .dark\:border-gray-800,
+html.mono .dark\:border-gray-700 {
+  border-color: #333 !important;
 }

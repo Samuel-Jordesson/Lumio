@@ -28,11 +28,11 @@ const readStored = (): Theme => {
 }
 
 const apply = (theme: Theme) => {
-  // O preto e branco é o tema claro com a cor drenada por um filtro, e não uma
-  // paleta separada. É o único jeito de alcançar também as cores que vêm em
-  // estilo inline — os avatares e os distintivos de nível — que uma folha de
-  // estilo com classes não conseguiria sobrescrever.
-  document.documentElement.classList.toggle('dark', theme === 'dark')
+  // O preto e branco parte do tema escuro — fundo preto, texto e ícones
+  // brancos — com a cor drenada por um filtro. O filtro é o único jeito de
+  // alcançar também as cores que vêm em estilo inline (avatares, distintivos
+  // de nível), que uma folha de estilo com classes não sobrescreveria.
+  document.documentElement.classList.toggle('dark', theme === 'dark' || theme === 'mono')
   document.documentElement.classList.toggle('mono', theme === 'mono')
   try {
     localStorage.setItem(STORAGE_KEY, theme)
