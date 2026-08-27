@@ -34,14 +34,17 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <!-- Fonte de terminal, usada só pelo tema hacker. -->
+    <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
   </head>
   <script>
     // Aplica o tema salvo antes de qualquer pintura: sem isso a tela piscaria
     // branca a cada abertura para quem usa o tema escuro.
     try {
       var t = localStorage.getItem('lumio-theme');
-      if (t === 'dark' || t === 'mono') document.documentElement.classList.add('dark');
+      if (t === 'dark' || t === 'mono' || t === 'hacker') document.documentElement.classList.add('dark');
       if (t === 'mono') document.documentElement.classList.add('mono');
+      if (t === 'hacker') document.documentElement.classList.add('hacker');
     } catch (e) {}
   </script>
   <body>

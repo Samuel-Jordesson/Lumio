@@ -467,3 +467,167 @@ html.mono .dark\:border-gray-800,
 html.mono .dark\:border-gray-700 {
   border-color: #333 !important;
 }
+
+/* ==========================================================================
+   Tema hacker: a interface inteira com cara de terminal.
+
+   Herda o tema escuro e sobrescreve o que define o visual — cor, fonte, cantos
+   e traço dos ícones. Os seletores usam trecho de classe ([class*="bg-"]) em
+   vez de listar cada utilitário do Tailwind: são centenas, e uma lista fixa
+   ficaria desatualizada no primeiro componente novo.
+   ========================================================================== */
+
+html.hacker {
+  --terminal: #33ff33;
+  --terminal-fraco: #1f9e1f;
+  /* VT323 desenha menor que a Inter no mesmo tamanho; sem este aumento o texto
+     ficaria miúdo demais para ler. */
+  font-size: 18px;
+}
+
+html.hacker,
+html.hacker body {
+  background: #000 !important;
+  color: var(--terminal);
+}
+
+html.hacker * {
+  /* VT323 é uma fonte de tela de terminal. O monospace atrás segura o layout
+     enquanto a fonte da web ainda não chegou. */
+  font-family: 'VT323', 'Courier New', monospace !important;
+  border-radius: 0 !important;  /* terminal não tem canto arredondado */
+  box-shadow: none !important;  /* nem sombra: a tela é plana */
+}
+
+/* --- Cor do texto --- */
+
+html.hacker [class*="text-gray-"],
+html.hacker [class*="text-white"],
+html.hacker [class*="text-primary-"],
+html.hacker [class*="text-black"],
+html.hacker [class*="text-red-"],
+html.hacker [class*="text-green-"],
+html.hacker [class*="text-yellow-"] {
+  color: var(--terminal) !important;
+}
+
+html.hacker .text-caption,
+html.hacker [class*="text-gray-400"],
+html.hacker [class*="text-gray-500"] {
+  color: var(--terminal-fraco) !important;
+}
+
+/* --- Superfícies ---
+
+   Fundos sólidos viram preto em vez de transparente. Zerar o fundo deixaria os
+   modais invisíveis: eles flutuam sobre o conteúdo e dependem de uma superfície
+   opaca para se separar do que está atrás. */
+
+html.hacker [class*="bg-white"],
+html.hacker [class*="bg-gray-"],
+html.hacker [class*="bg-primary-"],
+html.hacker [class*="bg-red-"],
+html.hacker [class*="bg-green-"],
+html.hacker [class*="bg-yellow-"] {
+  background-color: #000 !important;
+}
+
+/* A cortina atrás dos modais continua translúcida, senão a tela inteira vira
+   um bloco preto sem profundidade. */
+html.hacker .bg-black\/50,
+html.hacker .bg-black\/60,
+html.hacker [class*="bg-black/"] {
+  background-color: rgba(0, 0, 0, 0.85) !important;
+}
+
+/* Modal e menus flutuantes ganham contorno, já que perderam a sombra. */
+html.hacker [class*="fixed"] > [class*="bg-"],
+html.hacker [class*="absolute"][class*="bg-"] {
+  border: 1px solid var(--terminal) !important;
+}
+
+/* --- Bordas --- */
+
+html.hacker [class*="border"] {
+  border-color: var(--terminal-fraco) !important;
+}
+
+html.hacker [class*="divide-"] > * + * {
+  border-color: var(--terminal-fraco) !important;
+}
+
+/* --- Botões e campos --- */
+
+html.hacker button:not([class*="border-b-2"]) {
+  border: 1px solid var(--terminal-fraco);
+  color: var(--terminal);
+}
+
+html.hacker button:hover {
+  background-color: var(--terminal) !important;
+  color: #000 !important;
+}
+
+/* No hover o botão inverte; o ícone precisa acompanhar, senão some no verde. */
+html.hacker button:hover svg {
+  color: #000 !important;
+}
+
+html.hacker input,
+html.hacker textarea,
+html.hacker select {
+  background: #000 !important;
+  color: var(--terminal) !important;
+  border: 1px solid var(--terminal-fraco) !important;
+  caret-color: var(--terminal);
+}
+
+html.hacker ::placeholder {
+  color: var(--terminal-fraco) !important;
+}
+
+/* --- Ícones ---
+
+   Ficam visíveis, em verde e com traço duro: `crispEdges` desliga a suavização
+   das linhas, que é o que dá o aspecto quadriculado de tela antiga. O traço
+   mais grosso compensa a perda de definição. */
+
+html.hacker svg {
+  color: var(--terminal);
+  shape-rendering: crispEdges;
+}
+
+/* O traço precisa ir nos elementos internos, e não só no <svg>: a logo e os
+   distintivos definem `stroke` direto no path, e um valor no elemento raiz não
+   sobrescreve isso. */
+html.hacker svg path,
+html.hacker svg circle,
+html.hacker svg polygon,
+html.hacker svg line,
+html.hacker svg rect {
+  stroke: var(--terminal) !important;
+}
+
+html.hacker svg [fill]:not([fill="none"]) {
+  fill: var(--terminal) !important;
+}
+
+/* --- Imagens ---
+
+   Continuam aparecendo. `pixelated` evita a interpolação suave quando são
+   redimensionadas, mantendo os blocos à mostra em vez de borrá-los. */
+
+html.hacker img,
+html.hacker video {
+  image-rendering: pixelated;
+  border: 1px solid var(--terminal-fraco);
+}
+
+/* Avatar sem foto é um bloco colorido com a inicial. O `!important` é o que
+   vence a cor definida em estilo inline pelo componente. */
+html.hacker .rounded-full[class*="bg-"],
+html.hacker .rounded-full[class*="text-white"] {
+  background-color: #000 !important;
+  color: var(--terminal) !important;
+  border: 1px solid var(--terminal-fraco);
+}

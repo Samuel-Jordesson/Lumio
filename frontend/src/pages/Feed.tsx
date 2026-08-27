@@ -244,6 +244,8 @@ const Feed = () => {
             <div className="flex items-center pt-1 space-x-6">
               <button
                 onClick={() => handleLike(post.id)}
+                title={post.isLiked ? 'Descurtir' : 'Curtir'}
+                aria-label={post.isLiked ? 'Descurtir' : 'Curtir'}
                 className={`flex items-center space-x-2 py-1 ${
                   post.isLiked ? 'text-red-500' : 'text-gray-500 dark:text-gray-400 hover:text-red-500'
                 }`}
@@ -254,6 +256,8 @@ const Feed = () => {
 
               <button
                 onClick={() => setCommentsPostId(post.id)}
+                title="Comentar"
+                aria-label="Comentar"
                 className="flex items-center space-x-2 py-1 text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100"
               >
                 <MessageCircle className="w-5 h-5" />

@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState, ReactNode } from 'react
 import { api } from '../services/api'
 import { useAuth } from './AuthContext'
 
-export type Theme = 'light' | 'dark' | 'mono'
+export type Theme = 'light' | 'dark' | 'mono' | 'hacker'
 
 interface ThemeContextType {
   theme: Theme
@@ -16,7 +16,7 @@ const STORAGE_KEY = 'lumio-theme'
 // O tema vive no perfil (acompanha o usuário em qualquer dispositivo), mas
 // também fica no localStorage para ser aplicado antes de a sessão carregar —
 // sem isso a tela piscaria em branco a cada abertura para quem usa o escuro.
-const THEMES: Theme[] = ['light', 'dark', 'mono']
+const THEMES: Theme[] = ['light', 'dark', 'mono', 'hacker']
 
 const readStored = (): Theme => {
   try {
@@ -32,8 +32,13 @@ const apply = (theme: Theme) => {
   // brancos — com a cor drenada por um filtro. O filtro é o único jeito de
   // alcançar também as cores que vêm em estilo inline (avatares, distintivos
   // de nível), que uma folha de estilo com classes não sobrescreveria.
-  document.documentElement.classList.toggle('dark', theme === 'dark' || theme === 'mono')
+  // O preto e branco e o hacker partem do escuro: assim herdam os fundos e as
+  // bordas escuras já existentes, e a folha de estilo só precisa ajustar o que
+  // difere, em vez de recriar a paleta inteira.
+  const escuro = theme === 'dark' || theme === 'mono' || theme === 'hacker'
+  document.documentElement.classList.toggle('dark', escuro)
   document.documentElement.classList.toggle('mono', theme === 'mono')
+  document.documentElement.classList.toggle('hacker', theme === 'hacker')
   try {
     localStorage.setItem(STORAGE_KEY, theme)
   } catch {

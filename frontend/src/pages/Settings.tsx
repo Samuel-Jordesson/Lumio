@@ -58,6 +58,12 @@ const THEMES: { key: Theme; label: string; description: string; swatch: string }
     description: 'Fundo preto, texto e ícones brancos. Sem cor nenhuma, nem nas fotos e avatares.',
     // Meia amostra preta e meia branca, para o nome do tema ficar óbvio.
     swatch: 'bg-gradient-to-r from-black to-white border-gray-400'
+  },
+  {
+    key: 'hacker',
+    label: 'Hacker',
+    description: 'Terminal: fundo preto, fonte de tela, sem ícones e sem cantos arredondados.',
+    swatch: 'bg-black border-green-500'
   }
 ]
 
