@@ -123,15 +123,13 @@ const Profile = () => {
     if (!profile || !currentUser) return
 
     try {
-      await api.post('/conversations', {
-        userId: profile.id
-      })
-      
-      // Invalidar cache de conversas para forçar reload
+      // A rota devolve a conversa existente ou cria uma nova; nos dois casos
+      // vem o id, que serve para já abrir a conversa do lado em vez de só
+      // deixá-la na lista.
+      const { data } = await api.post('/conversations', { userId: profile.id })
+
       queryClient.invalidateQueries('conversations')
-      
-      toast.success(`Conversa iniciada com ${profile.name}`)
-      navigate('/messages')
+      navigate(`/messages?c=${data.id}`)
     } catch (error: any) {
       toast.error(error.response?.data?.message || 'Erro ao iniciar conversa')
     }

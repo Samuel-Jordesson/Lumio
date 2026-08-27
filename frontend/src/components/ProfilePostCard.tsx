@@ -7,6 +7,7 @@ import ConfirmDialog from './ConfirmDialog'
 import toast from 'react-hot-toast'
 import { useQueryClient } from 'react-query'
 import type { MediaItem } from './MediaAttachment'
+import RichText from './RichText'
 
 interface Post {
   id: string
@@ -125,7 +126,9 @@ const ProfilePostCard: React.FC<ProfilePostCardProps> = ({
 
         {/* Conteúdo do post */}
         <div className="mb-4">
-          <p className="text-gray-900 dark:text-gray-100 whitespace-pre-wrap mb-3">{post.content}</p>
+          <p className="text-gray-900 dark:text-gray-100 whitespace-pre-wrap mb-3">
+            <RichText>{post.content}</RichText>
+          </p>
           <PostMedia media={post.media} images={post.images} />
         </div>
 

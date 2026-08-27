@@ -3,6 +3,7 @@ import { Mic, MicOff, Video, VideoOff, PhoneOff, Minimize2, Maximize2, ScreenSha
 import { useVoiceRoom, VoiceParticipant } from '../contexts/VoiceRoomContext'
 import { useAuth } from '../contexts/AuthContext'
 import Avatar from './Avatar'
+import useElapsedTime from '../hooks/useElapsedTime'
 
 const TILE_ASPECT = 16 / 9
 
@@ -100,6 +101,9 @@ const VoiceRoomPanel = () => {
   } = useVoiceRoom()
   const { user } = useAuth()
 
+  // Tempo desde que entrou na sala.
+  const elapsed = useElapsedTime(connected)
+
   // Mede o espaço da grade para recalcular o arranjo quando a janela muda.
   const gridRef = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ width: 0, height: 0 })
@@ -189,8 +193,8 @@ const VoiceRoomPanel = () => {
         >
           <span className="min-w-0">
             <span className="block text-body-sm text-white truncate">{roomName}</span>
-            <span className="block text-caption text-white/60">
-              {total} {total === 1 ? 'pessoa' : 'pessoas'}
+            <span className="block text-caption text-white/60 tabular-nums">
+              {[elapsed, `${total} ${total === 1 ? 'pessoa' : 'pessoas'}`].filter(Boolean).join(' · ')}
             </span>
           </span>
           <Maximize2 className="w-4 h-4 shrink-0 text-white/70" />
@@ -213,8 +217,13 @@ const VoiceRoomPanel = () => {
       <div className="flex items-center justify-between px-4 py-3">
         <div className="min-w-0">
           <p className="text-body-sm font-medium text-white truncate">{roomName}</p>
-          <p className="text-caption text-white/60">
-            {total} {total === 1 ? 'pessoa na chamada' : 'pessoas na chamada'}
+          <p className="text-caption text-white/60 tabular-nums">
+            {[
+              elapsed,
+              `${total} ${total === 1 ? 'pessoa na chamada' : 'pessoas na chamada'}`
+            ]
+              .filter(Boolean)
+              .join(' · ')}
           </p>
         </div>
 

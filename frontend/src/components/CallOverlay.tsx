@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { Phone, PhoneOff, Mic, MicOff, Video, VideoOff, Minimize2, Maximize2 } from 'lucide-react'
 import { useCall } from '../contexts/CallContext'
 import Avatar from './Avatar'
+import useElapsedTime from '../hooks/useElapsedTime'
 
 // Um <video> só toca se receber o MediaStream via propriedade — não dá para
 // passar por atributo, então precisa de ref.
@@ -31,6 +32,9 @@ const CallOverlay = () => {
   // O áudio remoto precisa de um elemento tocando mesmo em chamada de voz, onde
   // não há vídeo na tela.
   //
+  // Só conta depois que a pessoa atende — "chamando" não é tempo de conversa.
+  const elapsed = useElapsedTime(status === 'active')
+
   // `status` e `minimized` entram nas dependências porque o <audio> só existe
   // depois de atender: quem recebe a chamada tem o fluxo remoto chegando ainda
   // no estado "incoming", quando o elemento não está montado. Sem reexecutar o
@@ -140,7 +144,12 @@ const CallOverlay = () => {
             )}
 
             <div className="flex items-center justify-between gap-2 px-3 py-2">
-              <span className="text-body-sm text-white truncate">{peer.name}</span>
+              <span className="min-w-0">
+                <span className="block text-body-sm text-white truncate">{peer.name}</span>
+                {elapsed && (
+                  <span className="block text-caption text-white/60 tabular-nums">{elapsed}</span>
+                )}
+              </span>
               <Maximize2 className="w-4 h-4 shrink-0 text-white/70" />
             </div>
           </button>
@@ -164,9 +173,12 @@ const CallOverlay = () => {
             <p className="text-caption text-white/60">
               {status === 'outgoing'
                 ? 'Chamando...'
-                : receiveOnly
-                  ? 'Só ouvindo — sem microfone'
-                  : `Chamada de ${isVideo ? 'vídeo' : 'voz'}`}
+                : [
+                    elapsed,
+                    receiveOnly ? 'Só ouvindo — sem microfone' : `Chamada de ${isVideo ? 'vídeo' : 'voz'}`
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
             </p>
           </div>
         </div>
@@ -188,7 +200,11 @@ const CallOverlay = () => {
           <div className="w-full h-full flex flex-col items-center justify-center gap-4">
             <Avatar name={peer.name} src={peer.avatar} size={112} />
             <p className="text-body-lg text-white">{peer.name}</p>
-            {status === 'outgoing' && <p className="text-body-sm text-white/60">Chamando...</p>}
+            {status === 'outgoing' ? (
+              <p className="text-body-sm text-white/60">Chamando...</p>
+            ) : (
+              elapsed && <p className="text-heading-sm text-white/80 tabular-nums">{elapsed}</p>
+            )}
           </div>
         )}
 

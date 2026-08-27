@@ -40,8 +40,29 @@ model User {
   chatRooms                ChatRoom[]
   invitesCreated           InviteCode[]              @relation("InviteCreator")
   inviteUsed               InviteCode?               @relation("InviteRedeemer")
+  blocksMade               Block[]                   @relation("Blocker")
+  blocksReceived           Block[]                   @relation("Blocked")
 
   @@map("users")
+}
+
+// Bloqueio entre duas pessoas.
+//
+// Direcional: A bloquear B não faz B bloquear A. Mas o efeito é mútuo no envio
+// de mensagens — se existe bloqueio em qualquer sentido, nenhum dos dois manda
+// mensagem para o outro. Caso contrário, bloquear alguém só serviria para
+// silenciar a si mesmo.
+model Block {
+  id        String   @id @default(cuid())
+  blockerId String
+  blockedId String
+  createdAt DateTime @default(now())
+  blocker   User     @relation("Blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked   User     @relation("Blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@unique([blockerId, blockedId])
+  @@index([blockedId])
+  @@map("blocks")
 }
 
 // Convite de cadastro. Sem um código válido não é possível criar conta.
@@ -75,10 +96,43 @@ model Post {
   comments  Comment[]
   likes     Like[]
   author    User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  sharedIn        Message[]       @relation("SharedPost")
+  sharedInGlobal  GlobalMessage[] @relation("SharedPostGlobal")
+  hashtags        PostHashtag[]
 
   @@index([authorId, createdAt(sort: Desc)])
   @@index([createdAt(sort: Desc)])
   @@map("posts")
+}
+
+// Assunto marcado com # nas publicações.
+//
+// A tag é guardada normalizada (minúscula, sem o #) para "#Carro" e "#carro"
+// contarem como a mesma coisa. O texto original continua no post; esta tabela
+// existe só para buscar e ranquear.
+model Hashtag {
+  id        String        @id @default(cuid())
+  tag       String        @unique
+  // Quantas vezes esta tag foi buscada. Sinal secundário no ranking de alta.
+  searches  Int           @default(0)
+  createdAt DateTime      @default(now())
+  posts     PostHashtag[]
+
+  @@map("hashtags")
+}
+
+// Liga publicação e tag. `createdAt` é o que permite ranquear por período —
+// "em alta" precisa olhar os últimos dias, não o total desde sempre.
+model PostHashtag {
+  postId    String
+  hashtagId String
+  createdAt DateTime @default(now())
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  hashtag   Hashtag  @relation(fields: [hashtagId], references: [id], onDelete: Cascade)
+
+  @@id([postId, hashtagId])
+  @@index([hashtagId, createdAt(sort: Desc)])
+  @@map("post_hashtags")
 }
 
 model Like {
@@ -132,6 +186,11 @@ model ConversationParticipant {
   id             String       @id @default(cuid())
   conversationId String
   userId         String
+  // Quando esta pessoa abriu a conversa pela última vez. As mensagens depois
+  // desse instante são as não lidas. Guardar um marcador por participante é
+  // mais barato do que um booleano por mensagem: uma escrita ao abrir a
+  // conversa, em vez de uma por mensagem recebida.
+  lastReadAt     DateTime?
   createdAt      DateTime     @default(now())
   user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
@@ -146,6 +205,15 @@ model Message {
   image          String?      // legado: data URL Base64
   media          String?      // JSON de { url, kind, mimeType, size, name }
   isSticker      Boolean      @default(false)
+  // Publicação compartilhada nesta mensagem. SetNull para o card continuar
+  // existindo e poder dizer "publicação removida" se o post for apagado.
+  sharedPostId   String?
+  sharedPost     Post?        @relation("SharedPost", fields: [sharedPostId], references: [id], onDelete: SetNull)
+  // Mensagem que esta responde. SetNull para a resposta continuar existindo
+  // se a original for apagada — a citação então diz que sumiu.
+  replyToId      String?
+  replyTo        Message?     @relation("MessageReply", fields: [replyToId], references: [id], onDelete: SetNull)
+  replies        Message[]    @relation("MessageReply")
   senderId       String
   receiverId     String
   conversationId String
@@ -196,6 +264,13 @@ model GlobalMessage {
   image     String?  // legado: data URL Base64
   media     String?  // JSON de { url, kind, mimeType, size, name }
   isSticker Boolean  @default(false)
+  // Publicação compartilhada nesta mensagem, igual ao chat privado.
+  sharedPostId String?
+  sharedPost   Post?   @relation("SharedPostGlobal", fields: [sharedPostId], references: [id], onDelete: SetNull)
+  // Mensagem que esta responde, igual ao chat privado.
+  replyToId String?
+  replyTo   GlobalMessage?  @relation("GlobalMessageReply", fields: [replyToId], references: [id], onDelete: SetNull)
+  replies   GlobalMessage[] @relation("GlobalMessageReply")
   userId    String
   createdAt DateTime @default(now())
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)

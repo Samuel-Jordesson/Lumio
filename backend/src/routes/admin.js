@@ -3,6 +3,7 @@ const prisma = require('../lib/prisma');
 const auth = require('../middleware/auth');
 const requireAdmin = require('../middleware/admin');
 const { generateCode } = require('../lib/invites');
+const { isRootAdminEmail, rootEmail } = require('../lib/rootAdmin');
 
 const router = express.Router();
 
@@ -28,15 +29,28 @@ router.get('/users', async (req, res) => {
   try {
     const search = (req.query.search || '').trim();
 
-    const where = search
-      ? {
-          OR: [
-            { name: { contains: search, mode: 'insensitive' } },
-            { username: { contains: search, mode: 'insensitive' } },
-            { email: { contains: search, mode: 'insensitive' } }
-          ]
-        }
-      : {};
+    const filters = [];
+
+    if (search) {
+      filters.push({
+        OR: [
+          { name: { contains: search, mode: 'insensitive' } },
+          { username: { contains: search, mode: 'insensitive' } },
+          { email: { contains: search, mode: 'insensitive' } }
+        ]
+      });
+    }
+
+    // O admin principal não aparece para ninguém — nem para ele mesmo. Filtrar
+    // na consulta, e não depois, evita que ele vaze pela paginação.
+    // A negação vai no `NOT` de fora: o Prisma não aceita `mode` dentro de
+    // `not: { equals }`, e a consulta inteira falha se for montada assim.
+    const root = rootEmail();
+    if (root) {
+      filters.push({ NOT: { email: { equals: root, mode: 'insensitive' } } });
+    }
+
+    const where = filters.length > 0 ? { AND: filters } : {};
 
     const users = await prisma.user.findMany({
       where,
@@ -63,6 +77,16 @@ router.patch('/users/:id', async (req, res) => {
     // o acesso ao painel — possivelmente deixando o sistema sem nenhum admin.
     if (id === req.user.id) {
       return res.status(400).json({ message: 'Você não pode alterar a própria conta por aqui.' });
+    }
+
+    // O admin principal não pode ser alterado por ninguém. A checagem é pelo
+    // alvo no banco, não pelo que veio na requisição.
+    const target = await prisma.user.findUnique({ where: { id }, select: { email: true } });
+    if (!target) {
+      return res.status(404).json({ message: 'Usuário não encontrado.' });
+    }
+    if (isRootAdminEmail(target.email)) {
+      return res.status(403).json({ message: 'Esta conta não pode ser alterada.' });
     }
 
     const data = {};
@@ -101,9 +125,16 @@ router.delete('/users/:id', async (req, res) => {
       return res.status(400).json({ message: 'Você não pode apagar a própria conta por aqui.' });
     }
 
-    const target = await prisma.user.findUnique({ where: { id }, select: { role: true } });
+    const target = await prisma.user.findUnique({
+      where: { id },
+      select: { role: true, email: true }
+    });
     if (!target) {
       return res.status(404).json({ message: 'Usuário não encontrado.' });
+    }
+
+    if (isRootAdminEmail(target.email)) {
+      return res.status(403).json({ message: 'Esta conta não pode ser apagada.' });
     }
 
     // Apagar um admin direto é fácil demais de fazer sem querer. Exige rebaixar

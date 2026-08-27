@@ -10,6 +10,11 @@
  *   node scripts/create-admin.js <email> <senha> [usuario] [nome]
  *
  * Se o email já existir, a conta é promovida a admin e a senha é atualizada.
+ *
+ * Para tornar uma conta o ADMINISTRADOR PRINCIPAL — invisível na lista de
+ * usuários e impossível de rebaixar, bloquear ou apagar — defina o email dela em
+ * ROOT_ADMIN_EMAIL no .env. Isso fica fora do banco de propósito: nenhuma rota
+ * da API consegue conceder nem retirar esse status.
  */
 require('dotenv').config();
 const bcrypt = require('bcryptjs');

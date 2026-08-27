@@ -3,10 +3,13 @@ const { body, validationResult } = require('express-validator');
 const prisma = require('../lib/prisma');
 const auth = require('../middleware/auth');
 const requireCanMessage = require('../middleware/canMessage');
+const requireAdmin = require('../middleware/admin');
 const { messageXp, awardXp } = require('../lib/xp');
 const { mediaUpload } = require('../middleware/mediaUpload');
 const storage = require('../lib/storage');
-const { voiceCounts } = require('../lib/voiceRooms');
+const { sharedPostInclude, serializeSharedPost } = require('../lib/sharedPost');
+const { replyInclude, serializeReply } = require('../lib/replies');
+const { voiceCounts, voiceParticipants } = require('../lib/voiceRooms');
 
 const router = express.Router();
 
@@ -22,6 +25,29 @@ const userSelect = {
   select: { id: true, name: true, username: true, avatar: true }
 };
 
+
+// Confere a mensagem que está sendo respondida. Precisa ser da mesma sala:
+// sem isso, dava para citar uma mensagem de outra sala e vazar o conteúdo dela.
+const resolveReplyTo = async (id, roomId) => {
+  if (!id || typeof id !== 'string') return null;
+
+  const original = await prisma.globalMessage.findFirst({
+    where: { id, roomId },
+    select: { id: true }
+  });
+
+  return original ? original.id : null;
+};
+
+// Confere a publicação compartilhada informada pelo cliente. Um id inválido
+// gravaria uma referência quebrada e o card apareceria sempre como "removida".
+const resolveSharedPost = async (req) => {
+  const id = req.body?.sharedPostId;
+  if (!id || typeof id !== 'string') return null;
+
+  const post = await prisma.post.findUnique({ where: { id }, select: { id: true } });
+  return post ? post.id : null;
+};
 
 // Resolve o anexo da mensagem: arquivo enviado agora (gravado em disco), ou uma
 // figurinha já existente do usuário (referenciada por id).
@@ -55,9 +81,18 @@ const serialize = (message) => ({
   image: message.image || null,
   media: message.media ? JSON.parse(message.media) : null,
   isSticker: message.isSticker,
+  sharedPost: serializeSharedPost(message),
+  replyTo: serializeReply(message, 'user'),
   createdAt: message.createdAt,
   user: message.user
 });
+
+// Carregado junto das mensagens em toda consulta que devolve `serialize`.
+const messageInclude = {
+  user: userSelect,
+  sharedPost: sharedPostInclude,
+  replyTo: replyInclude('user')
+};
 
 // @route   GET /api/global-chat/rooms
 // @desc    Lista as salas. ?q= filtra pelo nome.
@@ -82,6 +117,7 @@ router.get('/rooms', auth, async (req, res) => {
     });
 
     const inCall = voiceCounts();
+    const callFaces = voiceParticipants();
 
     res.json(rooms.map((room) => ({
       id: room.id,
@@ -90,7 +126,10 @@ router.get('/rooms', auth, async (req, res) => {
       type: room.type,
       messagesCount: room._count.messages,
       inCall: inCall[room.id] || 0,
-      isOwner: room.createdById === req.user.id
+      inCallUsers: callFaces[room.id] || [],
+      // Quem pode apagar esta sala. A sala padrão (sem dono) não é apagável
+      // por ninguém, nem por administrador.
+      canDelete: req.user.role === 'admin' && room.createdById !== null
     })));
   } catch (error) {
     console.error('List rooms error:', error);
@@ -98,10 +137,11 @@ router.get('/rooms', auth, async (req, res) => {
   }
 });
 
+// Criar e apagar salas é tarefa de moderação: só administradores.
 // @route   POST /api/global-chat/rooms
 // @desc    Cria uma sala pública
 // @access  Private
-router.post('/rooms', auth, [
+router.post('/rooms', auth, requireAdmin, [
   body('name', 'Dê um nome para o chat').trim().notEmpty().isLength({ max: MAX_ROOM_NAME })
     .withMessage(`O nome pode ter no máximo ${MAX_ROOM_NAME} caracteres`),
   body('description').optional().trim().isLength({ max: 140 }),
@@ -135,7 +175,7 @@ router.post('/rooms', auth, [
       select: { id: true, name: true, description: true, type: true }
     });
 
-    res.json({ ...room, messagesCount: 0, isOwner: true });
+    res.json({ ...room, messagesCount: 0, inCall: 0, inCallUsers: [], canDelete: true });
   } catch (error) {
     console.error('Create room error:', error);
     res.status(500).json({ message: 'Server error' });
@@ -145,15 +185,19 @@ router.post('/rooms', auth, [
 // @route   DELETE /api/global-chat/rooms/:id
 // @desc    Apaga uma sala criada pelo próprio usuário
 // @access  Private
-router.delete('/rooms/:id', auth, async (req, res) => {
+router.delete('/rooms/:id', auth, requireAdmin, async (req, res) => {
   try {
     // A sala padrão não tem dono e por isso não pode ser apagada por ninguém.
+    //
+    // Qualquer administrador apaga qualquer sala, não só as que criou: se o
+    // admin que criou uma sala for rebaixado ou removido, ela ficaria sem
+    // ninguém capaz de apagá-la.
     const { count } = await prisma.chatRoom.deleteMany({
-      where: { id: req.params.id, createdById: req.user.id }
+      where: { id: req.params.id, createdById: { not: null } }
     });
 
     if (count === 0) {
-      return res.status(404).json({ message: 'Chat não encontrado ou não é seu.' });
+      return res.status(404).json({ message: 'Chat não encontrado ou não pode ser apagado.' });
     }
 
     res.json({ message: 'Chat apagado' });
@@ -183,7 +227,7 @@ router.get('/rooms/:roomId/messages', auth, async (req, res) => {
     // e inverte no fim para o cliente renderizar na ordem cronológica.
     const rows = await prisma.globalMessage.findMany({
       where: { roomId },
-      include: { user: userSelect },
+      include: messageInclude,
       orderBy: { createdAt: 'desc' },
       take: limit + 1,
       ...(before ? { cursor: { id: before }, skip: 1 } : {})
@@ -219,7 +263,7 @@ router.post('/rooms/:roomId/messages', auth, requireCanMessage, mediaUpload('med
   const content = (req.body.content || '').trim();
 
   // Uma mensagem precisa ter texto ou anexo — vazia não faz sentido.
-  if (!content && !req.file && !req.body.stickerId) {
+  if (!content && !req.file && !req.body.stickerId && !req.body.sharedPostId) {
     return res.status(400).json({ message: 'Escreva algo ou anexe uma imagem.' });
   }
 
@@ -232,10 +276,12 @@ router.post('/rooms/:roomId/messages', auth, requireCanMessage, mediaUpload('med
     }
 
     const { image, media, isSticker } = await resolveAttachment(req);
+    const sharedPostId = await resolveSharedPost(req);
+    const replyToId = await resolveReplyTo(req.body?.replyToId, roomId);
 
     const message = await prisma.globalMessage.create({
-      data: { content, image, media, isSticker, roomId, userId: req.user.id },
-      include: { user: userSelect }
+      data: { content, image, media, isSticker, sharedPostId, replyToId, roomId, userId: req.user.id },
+      include: messageInclude
     });
 
     const payload = serialize(message);

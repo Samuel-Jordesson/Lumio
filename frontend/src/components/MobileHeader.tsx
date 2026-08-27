@@ -2,22 +2,19 @@ import { useAuth } from '../contexts/AuthContext'
 import { Menu, Settings } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import SearchBar from './SearchBar'
 import Logo from './Logo'
 import NotificationBell from './NotificationBell'
 import Avatar from './Avatar'
 
 interface MobileHeaderProps {
-  showSearch?: boolean
   title?: string
   onMenuClick?: () => void
 }
 
-const MobileHeader: React.FC<MobileHeaderProps> = ({
-  showSearch = true,
-  title,
-  onMenuClick
-}) => {
+// No celular a busca sai do topo: o espaço é curto e a barra espremia a logo
+// contra os ícones. Quem quer buscar usa a aba Explorar, que já abre com o
+// campo em foco.
+const MobileHeader: React.FC<MobileHeaderProps> = ({ title, onMenuClick }) => {
   const { user, logout } = useAuth()
   const [showUserMenu, setShowUserMenu] = useState(false)
   const navigate = useNavigate()
@@ -44,16 +41,6 @@ const MobileHeader: React.FC<MobileHeaderProps> = ({
             )}
           </div>
         </div>
-
-        {/* Barra de pesquisa (quando habilitada) */}
-        {showSearch && (
-          <div className="flex-1 mx-4 max-w-sm">
-            <SearchBar 
-              placeholder="Pesquisar..."
-              className="w-full"
-            />
-          </div>
-        )}
 
         {/* Ações do usuário */}
         <div className="flex items-center space-x-2">

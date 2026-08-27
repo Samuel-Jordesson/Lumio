@@ -2,6 +2,7 @@ const express = require('express');
 const { body, validationResult } = require('express-validator');
 const prisma = require('../lib/prisma');
 const auth = require('../middleware/auth');
+const { isBlockedBetween } = require('../lib/blocks');
 const upload = require('../middleware/upload');
 const { parsePagination, cursorArgs, splitPage, serializePosts, postInclude } = require('../lib/posts');
 const { userStatsSelect, serializeUsers } = require('../lib/users');
@@ -93,6 +94,101 @@ router.get('/suggested', auth, async (req, res) => {
 // @route   GET /api/users/:username
 // @desc    Get user profile
 // @access  Private
+// @route   GET /api/users/blocked
+// @desc    Pessoas que este usuário bloqueou
+// @access  Private
+//
+// Precisa vir ANTES de /:username, senão o Express trataria "blocked" como um
+// nome de usuário e a rota nunca seria alcançada.
+router.get('/blocked', auth, async (req, res) => {
+  try {
+    const blocks = await prisma.block.findMany({
+      where: { blockerId: req.user.id },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        createdAt: true,
+        blocked: { select: { id: true, name: true, username: true, avatar: true } }
+      }
+    });
+
+    res.json(blocks.map((block) => ({ ...block.blocked, blockedAt: block.createdAt })));
+  } catch (error) {
+    console.error('List blocked error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// @route   POST /api/users/:username/block
+// @desc    Bloqueia uma pessoa
+// @access  Private
+router.post('/:username/block', auth, async (req, res) => {
+  try {
+    const target = await prisma.user.findUnique({
+      where: { username: req.params.username },
+      select: { id: true, name: true, username: true, avatar: true }
+    });
+
+    if (!target) {
+      return res.status(404).json({ message: 'Usuário não encontrado.' });
+    }
+    if (target.id === req.user.id) {
+      return res.status(400).json({ message: 'Você não pode bloquear a si mesmo.' });
+    }
+
+    // Bloquear desfaz o vínculo de seguir nos dois sentidos: continuar vendo os
+    // posts de quem se bloqueou seria o oposto do que se pediu.
+    await prisma.$transaction([
+      prisma.block.upsert({
+        where: { blockerId_blockedId: { blockerId: req.user.id, blockedId: target.id } },
+        create: { blockerId: req.user.id, blockedId: target.id },
+        update: {}
+      }),
+      prisma.follow.deleteMany({
+        where: {
+          OR: [
+            { followerId: req.user.id, followingId: target.id },
+            { followerId: target.id, followingId: req.user.id }
+          ]
+        }
+      })
+    ]);
+
+    res.json({ message: 'Usuário bloqueado.', user: target });
+  } catch (error) {
+    console.error('Block user error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// @route   DELETE /api/users/:username/block
+// @desc    Desbloqueia uma pessoa
+// @access  Private
+router.delete('/:username/block', auth, async (req, res) => {
+  try {
+    const target = await prisma.user.findUnique({
+      where: { username: req.params.username },
+      select: { id: true }
+    });
+
+    if (!target) {
+      return res.status(404).json({ message: 'Usuário não encontrado.' });
+    }
+
+    const { count } = await prisma.block.deleteMany({
+      where: { blockerId: req.user.id, blockedId: target.id }
+    });
+
+    if (count === 0) {
+      return res.status(404).json({ message: 'Esta pessoa não está bloqueada.' });
+    }
+
+    res.json({ message: 'Usuário desbloqueado.' });
+  } catch (error) {
+    console.error('Unblock user error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
 router.get('/:username', auth, async (req, res) => {
   try {
     const { username } = req.params;
@@ -117,7 +213,7 @@ router.get('/:username', auth, async (req, res) => {
       return res.status(404).json({ message: 'User not found' });
     }
 
-    const [followersCount, followingCount, postsCount, isFollowing] = await Promise.all([
+    const [followersCount, followingCount, postsCount, isFollowing, isBlocked] = await Promise.all([
       prisma.follow.count({ where: { followingId: user.id } }),
       prisma.follow.count({ where: { followerId: user.id } }),
       prisma.post.count({ where: { authorId: user.id } }),
@@ -126,6 +222,8 @@ router.get('/:username', auth, async (req, res) => {
           followerId_followingId: { followerId: req.user.id, followingId: user.id }
         }
       })
+    ,
+      isBlockedBetween(req.user.id, user.id)
     ]);
 
     console.log('Profile query result:', { 
@@ -140,7 +238,8 @@ router.get('/:username', auth, async (req, res) => {
       followersCount,
       followingCount,
       postsCount,
-      isFollowing: !!isFollowing
+      isFollowing: !!isFollowing,
+      isBlocked
     });
   } catch (error) {
     console.error('Get user error:', error);

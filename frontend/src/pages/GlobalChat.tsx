@@ -11,6 +11,10 @@ import MediaAttachment, { MediaItem } from '../components/MediaAttachment'
 import ChatRoomList, { ChatRoom } from '../components/ChatRoomList'
 import { useVoiceRoom } from '../contexts/VoiceRoomContext'
 import { Volume2, Video as VideoIcon } from 'lucide-react'
+import RichText from '../components/RichText'
+import SharedPostCard, { SharedPost } from '../components/SharedPostCard'
+import ReplyQuote, { ReplyTarget } from '../components/ReplyQuote'
+import SwipeToReply from '../components/SwipeToReply'
 
 interface ChatUser {
   id: string
@@ -26,6 +30,8 @@ interface GlobalMessage {
   image?: string | null
   media?: MediaItem | null
   isSticker?: boolean
+  sharedPost?: SharedPost | null
+  replyTo?: ReplyTarget | null
   createdAt: string
   user: ChatUser
 }
@@ -33,6 +39,7 @@ interface GlobalMessage {
 const GlobalChat = () => {
   const [room, setRoom] = useState<ChatRoom | null>(null)
   const [messages, setMessages] = useState<GlobalMessage[]>([])
+  const [replyTo, setReplyTo] = useState<ReplyTarget | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [viewing, setViewing] = useState<GlobalMessage | null>(null)
   const [viewingUrl, setViewingUrl] = useState<string | null>(null)
@@ -130,16 +137,23 @@ const GlobalChat = () => {
     }
   }
 
-  const send = async ({ content, image, stickerId }: { content: string; image: File | null; stickerId?: string }) => {
+  const send = async ({
+    content,
+    image,
+    stickerId,
+    replyToId
+  }: { content: string; image: File | null; stickerId?: string; replyToId?: string }) => {
     if (!room) return
 
     const form = new FormData()
     form.append('content', content)
     if (image) form.append('image', image)
     if (stickerId) form.append('stickerId', stickerId)
+    if (replyToId) form.append('replyToId', replyToId)
 
     const { data } = await api.post(`/global-chat/rooms/${room.id}/messages`, form)
     setMessages((prev) => [...prev, data])
+    setReplyTo(null)
   }
 
   const formatTime = (value: string) =>
@@ -253,7 +267,19 @@ const GlobalChat = () => {
               const isMine = message.user.id === user?.id
 
               return (
-                <div key={message.id} className={`flex gap-3 ${isMine ? 'flex-row-reverse' : ''}`}>
+                <SwipeToReply
+                  key={message.id}
+                  onReply={() =>
+                    setReplyTo({
+                      id: message.id,
+                      content: message.content,
+                      isSticker: message.isSticker,
+                      mediaKind: message.isSticker ? 'sticker' : message.media?.kind ?? null,
+                      author: message.user
+                    })
+                  }
+                >
+                <div className={`flex gap-3 ${isMine ? 'flex-row-reverse' : ''}`}>
                   <Link to={`/profile/${message.user.username}`} className="shrink-0">
                     <Avatar name={message.user.name} src={message.user.avatar} size={36} />
                   </Link>
@@ -290,17 +316,42 @@ const GlobalChat = () => {
                       </button>
                     )}
 
-                    {message.content && (
+                    {/* O balão aparece com texto OU com publicação compartilhada.
+                        Um compartilhamento chega sem texto nenhum, e a condição
+                        anterior o deixava invisível. */}
+                    {(message.content || message.sharedPost || message.replyTo) && (
                       <div
                         className={`mt-1 px-3 py-2 rounded-xl text-body-sm whitespace-pre-wrap break-words ${
                           isMine ? 'bg-primary-600 text-white' : 'bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-gray-100'
                         }`}
                       >
-                        {message.content}
+                        {message.replyTo && (
+                          <ReplyQuote
+                            reply={message.replyTo}
+                            meId={user?.id}
+                            onOwnBubble={isMine}
+                            className="mb-1.5"
+                          />
+                        )}
+                        {message.sharedPost && (
+                          <div className={message.content ? 'mb-2' : ''}>
+                            <SharedPostCard
+                              post={message.sharedPost}
+                              sharedBy={message.user}
+                              sharedByMe={isMine}
+                            />
+                          </div>
+                        )}
+                        {message.content && (
+                          <RichText linkClassName={isMine ? 'underline decoration-white/60' : undefined}>
+                            {message.content}
+                          </RichText>
+                        )}
                       </div>
                     )}
                   </div>
                 </div>
+                </SwipeToReply>
               )
             })}
           </>
@@ -309,7 +360,13 @@ const GlobalChat = () => {
         <div ref={bottomRef} />
       </div>
 
-      <ChatComposer onSend={send} placeholder={`Escreva em ${room.name}...`} />
+      <ChatComposer
+        onSend={send}
+        placeholder={`Escreva em ${room.name}...`}
+        replyTo={replyTo}
+        onCancelReply={() => setReplyTo(null)}
+        meId={user?.id}
+      />
         </>
       )}
       </div>

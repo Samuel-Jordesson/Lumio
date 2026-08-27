@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from 'react-query'
 import { api } from '../services/api'
 import { Plus, Send, Image as ImageIcon, Video, FileText, Mic, X, Smile, Trash2 } from 'lucide-react'
 import toast from 'react-hot-toast'
+import ReplyQuote, { ReplyTarget } from './ReplyQuote'
 
 interface Sticker {
   id: string
@@ -10,28 +11,36 @@ interface Sticker {
 }
 
 interface ChatComposerProps {
-  onSend: (payload: { content: string; image: File | null; stickerId?: string }) => Promise<void>
+  onSend: (payload: {
+    content: string
+    image: File | null
+    stickerId?: string
+    replyToId?: string
+  }) => Promise<void>
   placeholder?: string
   disabled?: boolean
+  /** Mensagem sendo respondida, mostrada acima do campo. */
+  replyTo?: ReplyTarget | null
+  onCancelReply?: () => void
+  /** Id de quem está logado, para a citação dizer "Você". */
+  meId?: string
   /** Notifica cada mudança no texto — usado pelo indicador de "digitando". */
   onDraftChange?: (value: string) => void
 }
 
-// Tipos de anexo do menu "+". Cada um filtra o seletor de arquivos e tem o
-// próprio teto de tamanho, espelhando os limites do backend.
-const MB = 1024 * 1024
+// Tipos de anexo do menu "+". Cada um só filtra o seletor de arquivos; o
+// tamanho aceito é decidido pelo servidor e não aparece na interface.
 
 const ATTACHMENTS = [
-  { key: 'image', label: 'Imagem', icon: ImageIcon, accept: 'image/*', max: 10 * MB },
-  { key: 'video', label: 'Vídeo', icon: Video, accept: 'video/*', max: 100 * MB },
+  { key: 'image', label: 'Imagem', icon: ImageIcon, accept: 'image/*' },
+  { key: 'video', label: 'Vídeo', icon: Video, accept: 'video/*' },
   {
     key: 'file',
     label: 'Arquivo',
     icon: FileText,
-    accept: '.pdf,.zip,.txt,.csv,.doc,.docx,.xls,.xlsx',
-    max: 25 * MB
+    accept: '.pdf,.zip,.txt,.csv,.doc,.docx,.xls,.xlsx'
   },
-  { key: 'audio', label: 'Áudio', icon: Mic, accept: 'audio/*', max: 25 * MB }
+  { key: 'audio', label: 'Áudio', icon: Mic, accept: 'audio/*' }
 ] as const
 
 type Attachment = (typeof ATTACHMENTS)[number]
@@ -40,13 +49,15 @@ const ChatComposer: React.FC<ChatComposerProps> = ({
   onSend,
   placeholder = 'Escreva uma mensagem...',
   disabled = false,
-  onDraftChange
+  onDraftChange,
+  replyTo = null,
+  onCancelReply,
+  meId
 }) => {
   const [content, setContent] = useState('')
   const [image, setImage] = useState<File | null>(null)
   const [preview, setPreview] = useState<string | null>(null)
   const [accept, setAccept] = useState('image/*')
-  const [limit, setLimit] = useState(10 * MB)
   const [isSending, setIsSending] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
 
@@ -97,7 +108,7 @@ const ChatComposer: React.FC<ChatComposerProps> = ({
   const sendSticker = async (sticker: Sticker) => {
     setStickersOpen(false)
     try {
-      await onSend({ content: '', image: null, stickerId: sticker.id })
+      await onSend({ content: '', image: null, stickerId: sticker.id, replyToId: replyTo?.id })
     } catch (error: any) {
       toast.error(error?.response?.data?.message || 'Não foi possível enviar a figurinha.')
     }
@@ -140,18 +151,11 @@ const ChatComposer: React.FC<ChatComposerProps> = ({
 
   const pickFile = (file: File | null) => {
     if (!file) return
-
-    if (file.size > limit) {
-      toast.error(`O arquivo pode ter no máximo ${Math.round(limit / MB)}MB.`)
-      return
-    }
-
     setImage(file)
   }
 
   const openPicker = (item: Attachment) => {
     setAccept(item.accept)
-    setLimit(item.max)
     setMenuOpen(false)
     // Espera o `accept` novo chegar ao input antes de abrir o seletor.
     requestAnimationFrame(() => fileInputRef.current?.click())
@@ -168,7 +172,7 @@ const ChatComposer: React.FC<ChatComposerProps> = ({
 
     setIsSending(true)
     try {
-      await onSend({ content: text, image })
+      await onSend({ content: text, image, replyToId: replyTo?.id })
       setContent('')
       onDraftChange?.('')
       clearImage()
@@ -183,6 +187,20 @@ const ChatComposer: React.FC<ChatComposerProps> = ({
 
   return (
     <div className="border-t border-gray-200 dark:border-gray-800">
+      {replyTo && (
+        <div className="px-4 pt-3 flex items-start gap-2">
+          <ReplyQuote reply={replyTo} meId={meId} className="flex-1 min-w-0" />
+          <button
+            onClick={onCancelReply}
+            title="Cancelar resposta"
+            aria-label="Cancelar resposta"
+            className="p-1 rounded-lg text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-800"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
       {image && (
         <div className="px-4 pt-3 flex items-center gap-2">
           {preview && image.type.startsWith('image/') ? (
@@ -230,7 +248,6 @@ const ChatComposer: React.FC<ChatComposerProps> = ({
                 >
                   <item.icon className="w-4 h-4 shrink-0" />
                   <span className="flex-1">{item.label}</span>
-                  <span className="text-caption">{Math.round(item.max / MB)}MB</span>
                 </button>
               ))}
             </div>
@@ -259,49 +276,62 @@ const ChatComposer: React.FC<ChatComposerProps> = ({
           </button>
 
           {stickersOpen && (
-            <div className="absolute bottom-12 left-0 w-72 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl shadow-sm p-3 z-30">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-body-sm font-medium text-gray-900 dark:text-gray-100">Figurinhas</span>
+            // Painel no formato do WhatsApp: largo, coladinho acima do
+            // compositor, com a grade ocupando quase tudo e o botão de criar
+            // como primeira célula, em vez de um link no cabeçalho.
+            <div className="absolute bottom-12 left-0 w-[21rem] max-w-[calc(100vw-2rem)] bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl shadow-lg z-30 overflow-hidden">
+              <div className="flex items-center justify-between px-4 py-2.5 border-b border-gray-200 dark:border-gray-800">
+                <span className="text-body-sm font-medium text-gray-900 dark:text-gray-100">
+                  Figurinhas
+                </span>
+                <span className="text-caption">PNG, JPG, GIF ou WebP</span>
+              </div>
+
+              <div className="p-2 grid grid-cols-4 gap-1.5 h-64 overflow-y-auto content-start">
+                {/* Criar vem primeiro, como no WhatsApp: fica sempre no mesmo
+                    lugar, sem depender de quantas figurinhas existem. */}
                 <button
                   onClick={() => stickerInputRef.current?.click()}
                   disabled={isAddingSticker}
-                  className="flex items-center gap-1 px-2 py-1 rounded-lg text-caption text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-50"
+                  title="Adicionar figurinha"
+                  className="aspect-square flex flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-gray-300 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-50"
                 >
-                  <Plus className="w-4 h-4" />
-                  {isAddingSticker ? 'Enviando...' : 'Nova'}
+                  <Plus className="w-5 h-5" />
+                  <span className="text-caption leading-none">
+                    {isAddingSticker ? '...' : 'Criar'}
+                  </span>
                 </button>
+
+                {stickers.map((sticker) => (
+                  <div key={sticker.id} className="relative group aspect-square">
+                    <button
+                      onClick={() => sendSticker(sticker)}
+                      title="Enviar figurinha"
+                      className="w-full h-full rounded-xl p-1 hover:bg-gray-100 dark:hover:bg-gray-800"
+                    >
+                      <img
+                        src={sticker.image}
+                        alt="Figurinha"
+                        loading="lazy"
+                        className="w-full h-full object-contain"
+                      />
+                    </button>
+                    <button
+                      onClick={() => removeSticker(sticker.id)}
+                      title="Apagar figurinha"
+                      aria-label="Apagar figurinha"
+                      className="absolute -top-0.5 -right-0.5 p-1 rounded-full bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 text-gray-400 dark:text-gray-500 hover:text-red-600 opacity-0 group-hover:opacity-100 focus:opacity-100"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  </div>
+                ))}
               </div>
 
-              {stickers.length === 0 ? (
-                <p className="py-6 text-center text-body-sm text-gray-500 dark:text-gray-400">
-                  Você ainda não tem figurinhas. Toque em "Nova" e escolha uma imagem.
+              {stickers.length === 0 && (
+                <p className="px-4 pb-3 -mt-2 text-center text-caption">
+                  Toque em Criar e escolha uma imagem ou GIF.
                 </p>
-              ) : (
-                <div className="grid grid-cols-4 gap-2 max-h-56 overflow-y-auto">
-                  {stickers.map((sticker) => (
-                    <div key={sticker.id} className="relative group">
-                      <button
-                        onClick={() => sendSticker(sticker)}
-                        title="Enviar figurinha"
-                        className="w-full aspect-square rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 p-1"
-                      >
-                        <img
-                          src={sticker.image}
-                          alt="Figurinha"
-                          className="w-full h-full object-contain"
-                        />
-                      </button>
-                      <button
-                        onClick={() => removeSticker(sticker.id)}
-                        title="Apagar figurinha"
-                        aria-label="Apagar figurinha"
-                        className="absolute -top-1 -right-1 p-1 rounded-full bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 text-gray-400 dark:text-gray-500 hover:text-red-600 opacity-0 group-hover:opacity-100"
-                      >
-                        <Trash2 className="w-3 h-3" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
               )}
             </div>
           )}
@@ -310,7 +340,7 @@ const ChatComposer: React.FC<ChatComposerProps> = ({
         <input
           ref={stickerInputRef}
           type="file"
-          accept="image/*"
+          accept="image/png,image/jpeg,image/gif,image/webp"
           className="hidden"
           onChange={(e) => addSticker(e.target.files?.[0] ?? null)}
         />

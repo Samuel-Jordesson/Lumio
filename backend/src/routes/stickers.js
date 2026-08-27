@@ -2,24 +2,43 @@ const multer = require('multer');
 const express = require('express');
 const prisma = require('../lib/prisma');
 const auth = require('../middleware/auth');
+const storage = require('../lib/storage');
 
 const router = express.Router();
 
 // Sem limite de quantidade de figurinhas por usuário.
 //
-// O teto de tamanho continua existindo porque o multer usa memoryStorage: o
-// arquivo inteiro vai para a RAM antes de virar Base64. Sem nenhum teto, um
-// upload grande derruba o processo por falta de memória — é travar o servidor,
-// não só ocupar banco. 5MB alinha as figurinhas com o resto do app (posts,
-// avatar e anexos de chat usam o mesmo valor).
-const MAX_STICKER_BYTES = 5 * 1024 * 1024;
+// A figurinha vai para o disco, não mais como Base64 dentro do banco. Isso é o
+// que torna GIF prático: um GIF animado de alguns MB viraria uma linha de vários
+// MB no Postgres, carregada inteira em toda listagem de figurinhas. Em disco ele
+// é só mais um arquivo, servido e cacheado pelo navegador como qualquer imagem.
+//
+// As figurinhas antigas continuam guardadas como data URL e seguem funcionando:
+// o frontend só coloca o valor no `src` da imagem, seja URL ou Base64.
+const MAX_STICKER_BYTES = 20 * 1024 * 1024;
+
+// Lista fechada, e não `image/*`: um mimetype inventado passaria pelo prefixo e
+// cairia no caminho genérico de extensão. GIF e WebP entram para permitir
+// figurinha animada.
+const STICKER_TYPES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
 
 const upload = multer({
-  storage: multer.memoryStorage(),
+  storage: multer.diskStorage({
+    destination: (req, file, cb) => {
+      storage
+        .destinationDir()
+        .then(({ folder, dir }) => {
+          file.folder = folder;
+          cb(null, dir);
+        })
+        .catch(cb);
+    },
+    filename: (req, file, cb) => cb(null, storage.generateName(file))
+  }),
   limits: { fileSize: MAX_STICKER_BYTES, files: 1 },
   fileFilter: (req, file, cb) => {
-    if (file.mimetype.startsWith('image/')) return cb(null, true);
-    cb(new Error('A figurinha precisa ser uma imagem.'), false);
+    if (STICKER_TYPES.has(file.mimetype)) return cb(null, true);
+    cb(new Error('A figurinha precisa ser PNG, JPG, GIF ou WebP.'), false);
   }
 });
 
@@ -27,7 +46,7 @@ const handleUpload = (req, res, next) => {
   upload.single('image')(req, res, (error) => {
     if (!error) return next();
     if (error.code === 'LIMIT_FILE_SIZE') {
-      return res.status(400).json({ message: 'A figurinha precisa ter no máximo 5MB.' });
+      return res.status(400).json({ message: 'A figurinha precisa ter no máximo 20MB.' });
     }
     return res.status(400).json({ message: error.message || 'Falha ao enviar a figurinha.' });
   });
@@ -60,11 +79,10 @@ router.post('/', auth, handleUpload, async (req, res) => {
   }
 
   try {
+    const saved = await storage.save(req.file);
+
     const sticker = await prisma.sticker.create({
-      data: {
-        image: `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}`,
-        userId: req.user.id
-      },
+      data: { image: saved.url, userId: req.user.id },
       select: { id: true, image: true, createdAt: true }
     });
 

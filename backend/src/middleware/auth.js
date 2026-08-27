@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken');
 const prisma = require('../lib/prisma');
+const { isRootAdmin } = require('../lib/rootAdmin');
 
 
 const auth = async (req, res, next) => {
@@ -31,6 +32,15 @@ const auth = async (req, res, next) => {
 
     if (!user) {
       return res.status(401).json({ message: 'Token is not valid' });
+    }
+
+    // O admin principal é administrador por definição. Se o banco disser outra
+    // coisa — por um erro, ou por alguém mexendo direto na tabela — o que vale
+    // é isto, e é o que garante que ninguém consegue tirar esse acesso.
+    if (isRootAdmin(user)) {
+      user.role = 'admin';
+      user.isBanned = false;
+      user.canMessage = true;
     }
 
     // Conferido a cada requisição, não só no login: um banimento precisa valer

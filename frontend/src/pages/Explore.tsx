@@ -11,7 +11,9 @@ import toast from 'react-hot-toast'
 import useIsMobile from '../hooks/useIsMobile'
 import Avatar from '../components/Avatar'
 import LevelBadge from '../components/LevelBadge'
+import TrendingHashtags from '../components/TrendingHashtags'
 import type { MediaItem } from '../components/MediaAttachment'
+import RichText from '../components/RichText'
 
 interface User {
   id: string
@@ -178,8 +180,9 @@ const Explore = () => {
   }
 
   return (
+    <div className={isMobile ? '' : 'flex justify-center gap-6 -mt-4 -mb-6'}>
     <div
-      className={`${isMobile ? '' : 'max-w-2xl border-x border-gray-200 dark:border-gray-800'} mx-auto -mt-4 -mb-6 min-h-screen bg-white dark:bg-gray-900`}
+      className={`${isMobile ? '' : 'w-full max-w-2xl border-x border-gray-200 dark:border-gray-800'} ${isMobile ? '-mt-4 -mb-6' : ''} min-h-screen bg-white dark:bg-gray-900`}
     >
       {/* Busca */}
       <div className="relative p-3 border-b border-gray-200 dark:border-gray-800">
@@ -298,7 +301,7 @@ const Explore = () => {
 
               <div className="mb-3">
                 <p className="text-body-md text-gray-900 dark:text-gray-100 whitespace-pre-wrap leading-relaxed">
-                  {post.content}
+                  <RichText>{post.content}</RichText>
                 </p>
                 <PostMedia media={post.media} images={post.images} />
               </div>
@@ -331,6 +334,19 @@ const Explore = () => {
           onClose={() => setCommentsPostId(null)}
         />
       )}
+    </div>
+
+    {/* O painel de assuntos fica ao lado no desktop. No celular não há largura
+        para uma segunda coluna, e a busca já é o caminho principal. */}
+    {!isMobile && (
+      <TrendingHashtags
+        className="w-72 shrink-0 pt-3 sticky top-4 self-start"
+        onSelect={(tag) => {
+          setSearchTerm(`#${tag}`)
+          setActiveTab('posts')
+        }}
+      />
+    )}
     </div>
   )
 }

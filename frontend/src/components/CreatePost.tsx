@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react'
 import { useForm } from 'react-hook-form'
-import { X, Paperclip, FileText } from 'lucide-react'
+import { X, Paperclip, FileText, Link as LinkIcon } from 'lucide-react'
 import { api } from '../services/api'
 import toast from 'react-hot-toast'
 import { useQueryClient } from 'react-query'
 import useIsMobile from '../hooks/useIsMobile'
+import { splitLinks } from '../lib/links'
 
 interface CreatePostProps {
   onClose: () => void
@@ -21,7 +22,11 @@ const CreatePost: React.FC<CreatePostProps> = ({ onClose, onSuccess }) => {
   const [images, setImages] = useState<File[]>([])
   const [previews, setPreviews] = useState<string[]>([])
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const { register, handleSubmit, reset, formState: { errors } } = useForm<PostForm>()
+  const { register, handleSubmit, reset, watch, formState: { errors } } = useForm<PostForm>()
+
+  // Links reconhecidos no que está sendo escrito, para avisar antes de publicar
+  // que aquilo vai virar um link clicável.
+  const detectedLinks = splitLinks(watch('content') || '').filter((part) => part.type === 'link')
   const queryClient = useQueryClient()
   const isMobile = useIsMobile()
 
@@ -129,6 +134,27 @@ const CreatePost: React.FC<CreatePostProps> = ({ onClose, onSuccess }) => {
           />
           {errors.content && (
             <p className="mt-1 text-body-sm text-red-600">{errors.content.message}</p>
+          )}
+
+          {detectedLinks.length > 0 && (
+            <div className="mt-2 flex items-start gap-2 px-3 py-2 rounded-xl bg-gray-50 dark:bg-gray-800">
+              <LinkIcon className="w-4 h-4 shrink-0 mt-0.5 text-gray-500 dark:text-gray-400" />
+              <div className="min-w-0">
+                <p className="text-caption">
+                  {detectedLinks.length === 1
+                    ? 'Link detectado, vai virar clicável:'
+                    : `${detectedLinks.length} links detectados, vão virar clicáveis:`}
+                </p>
+                {detectedLinks.slice(0, 3).map((link, index) => (
+                  <p
+                    key={index}
+                    className="text-body-sm text-primary-600 dark:text-primary-400 truncate"
+                  >
+                    {link.value}
+                  </p>
+                ))}
+              </div>
+            </div>
           )}
 
           {previews.length > 0 && (

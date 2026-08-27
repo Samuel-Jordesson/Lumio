@@ -5,6 +5,7 @@ const auth = require('../middleware/auth');
 const { mediaUpload } = require('../middleware/mediaUpload');
 const storage = require('../lib/storage');
 const { postXp, awardXp } = require('../lib/xp');
+const { syncPostHashtags, registerSearch, trendingHashtags } = require('../lib/hashtags');
 const {
   parseMedia,
   parsePagination,
@@ -100,6 +101,9 @@ router.post('/', auth, mediaUpload('media', 10), [
         }
       }
     });
+
+    // Assuntos marcados com # no texto viram tags pesquisáveis.
+    await syncPostHashtags(post.id, content);
 
     // Publicar rende XP. Vale pela mídia mais "cara" do post, e nunca derruba
     // a resposta se falhar.
@@ -254,6 +258,9 @@ router.put('/:id', auth, mediaUpload('media', 10), [
       }
     });
 
+    // Editar o texto pode ter tirado ou acrescentado assuntos.
+    await syncPostHashtags(updatedPost.id, content);
+
     // Check if current user liked the post
     const isLiked = await prisma.like.findUnique({
       where: {
@@ -388,7 +395,21 @@ router.get('/recent', async (req, res) => {
     // `mode: 'insensitive'` é necessário no Postgres — sem ele, procurar "ana"
     // não encontraria "Ana".
     if (typeof q === 'string' && q.trim().length >= 2) {
-      filters.push({ content: { contains: q.trim(), mode: 'insensitive' } });
+      const term = q.trim();
+      // Buscar "carro" precisa achar quem marcou "#carro", mesmo que a palavra
+      // não apareça solta no texto. E buscar "#carro" precisa funcionar igual.
+      const tag = term.replace(/^#/, '').toLowerCase();
+
+      filters.push({
+        OR: [
+          { content: { contains: term, mode: 'insensitive' } },
+          { hashtags: { some: { hashtag: { tag } } } }
+        ]
+      });
+
+      // Conta a busca para o ranking de "em alta". Não espera a resposta: é um
+      // efeito colateral e não deve atrasar a busca de quem está esperando.
+      registerSearch(tag);
     }
 
     const where = filters.length > 0 ? { AND: filters } : {};
@@ -419,6 +440,23 @@ router.get('/recent', async (req, res) => {
     });
   } catch (error) {
     console.error('Get recent posts error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// @route   GET /api/posts/hashtags/trending
+// @desc    Assuntos em alta
+// @access  Public
+//
+// Antes de /:id para "hashtags" não ser lido como id de publicação.
+router.get('/hashtags/trending', async (req, res) => {
+  try {
+    const parsed = parseInt(req.query.limit, 10);
+    const limit = Number.isNaN(parsed) ? 8 : Math.min(Math.max(parsed, 1), 20);
+
+    res.json(await trendingHashtags(limit));
+  } catch (error) {
+    console.error('Trending hashtags error:', error);
     res.status(500).json({ message: 'Server error' });
   }
 });

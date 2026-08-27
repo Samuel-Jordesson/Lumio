@@ -2,12 +2,13 @@ import { useState } from 'react'
 import { useMutation, useQueryClient } from 'react-query'
 import { api } from '../services/api'
 import { useAuth } from '../contexts/AuthContext'
-import { Lock, Mail, User, Eye, EyeOff, Bell, LogOut, Palette, Check, Video } from 'lucide-react'
+import { Lock, Mail, User, Eye, EyeOff, Bell, LogOut, Palette, Check, Video, Ban } from 'lucide-react'
 import useIsMobile from '../hooks/useIsMobile'
 import ConfirmDialog from '../components/ConfirmDialog'
 import { useTheme, Theme } from '../contexts/ThemeContext'
 import NotificationSettings from '../components/NotificationSettings'
 import MediaPermissions from '../components/MediaPermissions'
+import BlockedUsers from '../components/BlockedUsers'
 import toast from 'react-hot-toast'
 
 interface PasswordForm {
@@ -26,7 +27,7 @@ interface UsernameForm {
   password: string
 }
 
-type Section = 'password' | 'email' | 'username' | 'notifications' | 'theme' | 'media'
+type Section = 'password' | 'email' | 'username' | 'notifications' | 'theme' | 'media' | 'blocked'
 
 const SECTIONS = [
   { key: 'password', label: 'Senha', icon: Lock },
@@ -34,7 +35,8 @@ const SECTIONS = [
   { key: 'username', label: 'Usuário', icon: User },
   { key: 'notifications', label: 'Notificações', icon: Bell },
   { key: 'theme', label: 'Tema', icon: Palette },
-  { key: 'media', label: 'Chamadas', icon: Video }
+  { key: 'media', label: 'Chamadas', icon: Video },
+  { key: 'blocked', label: 'Bloqueados', icon: Ban }
 ] as const
 
 const THEMES: { key: Theme; label: string; description: string; swatch: string }[] = [
@@ -456,6 +458,16 @@ const Settings = () => {
                   Permissões de microfone e câmera usadas nas chamadas de voz e vídeo.
                 </p>
                 <MediaPermissions />
+              </div>
+            )}
+
+            {activeSection === 'blocked' && (
+              <div>
+                <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-1">Bloqueados</h3>
+                <p className="text-body-sm text-gray-500 dark:text-gray-400 mb-4">
+                  Pessoas bloqueadas não trocam mensagens com você, em nenhum dos dois sentidos.
+                </p>
+                <BlockedUsers />
               </div>
             )}
 

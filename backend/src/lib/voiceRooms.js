@@ -111,4 +111,21 @@ const voiceCounts = () => {
   return counts;
 };
 
-module.exports = { registerVoiceHandlers, voiceCounts, MAX_PARTICIPANTS };
+// Quem está em cada sala, para a lista mostrar os rostos e não só um número.
+// Limitado a alguns por sala: a lista lateral é estreita e só cabem poucos
+// avatares; o resto vira "+N".
+const PREVIEW_LIMIT = 3;
+
+const voiceParticipants = () => {
+  const byRoom = {};
+
+  for (const [roomId, participants] of rooms) {
+    byRoom[roomId] = [...participants.values()]
+      .slice(0, PREVIEW_LIMIT)
+      .map(({ user }) => ({ id: user.id, name: user.name, avatar: user.avatar }));
+  }
+
+  return byRoom;
+};
+
+module.exports = { registerVoiceHandlers, voiceCounts, voiceParticipants, MAX_PARTICIPANTS };

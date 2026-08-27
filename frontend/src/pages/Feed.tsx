@@ -13,6 +13,8 @@ import LevelBadge from '../components/LevelBadge'
 import ConfirmDialog from '../components/ConfirmDialog'
 import toast from 'react-hot-toast'
 import type { MediaItem } from '../components/MediaAttachment'
+import RichText from '../components/RichText'
+import SharePostModal from '../components/SharePostModal'
 
 interface Post {
   id: string
@@ -43,6 +45,7 @@ type Scope = 'all' | 'following'
 const Feed = () => {
   const [showCreatePost, setShowCreatePost] = useState(false)
   const [postToRemove, setPostToRemove] = useState<Post | null>(null)
+  const [postToShare, setPostToShare] = useState<Post | null>(null)
   const [commentsPostId, setCommentsPostId] = useState<string | null>(null)
   const [scope, setScope] = useState<Scope>('all')
   const { user, isAdmin } = useAuth()
@@ -230,7 +233,9 @@ const Feed = () => {
 
             {/* Conteúdo do post */}
             <div className="mb-3">
-              <p className="text-body-md text-gray-900 dark:text-gray-100 whitespace-pre-wrap leading-relaxed">{post.content}</p>
+              <p className="text-body-md text-gray-900 dark:text-gray-100 whitespace-pre-wrap leading-relaxed">
+                <RichText>{post.content}</RichText>
+              </p>
               <PostMedia media={post.media} images={post.images} />
             </div>
 
@@ -255,7 +260,11 @@ const Feed = () => {
                 <span className="text-body-sm">{post.commentsCount}</span>
               </button>
 
-              <button className="flex items-center space-x-2 py-1 text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100">
+              <button
+                onClick={() => setPostToShare(post)}
+                title="Compartilhar"
+                className="flex items-center space-x-2 py-1 text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100"
+              >
                 <Share className="w-5 h-5" />
                 <span className="text-body-sm">Compartilhar</span>
               </button>
@@ -307,6 +316,8 @@ const Feed = () => {
           onClose={() => setCommentsPostId(null)}
         />
       )}
+
+      <SharePostModal post={postToShare} onClose={() => setPostToShare(null)} />
 
       <ConfirmDialog
         open={!!postToRemove}

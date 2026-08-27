@@ -1,15 +1,22 @@
 import { useState, useEffect, useRef } from 'react'
-import { useQuery } from 'react-query'
+import { useQuery, useQueryClient } from 'react-query'
 import { useSocket } from '../contexts/SocketContext'
 import { useAuth } from '../contexts/AuthContext'
 import { api } from '../services/api'
-import { Search, MoreVertical, ArrowLeft, MessageCircle, Phone, Video } from 'lucide-react'
+import { Search, MoreVertical, ArrowLeft, MessageCircle, Phone, Video, Eraser, Trash2, Ban, ShieldOff } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router-dom'
+import toast from 'react-hot-toast'
+import ConfirmDialog from '../components/ConfirmDialog'
 import useIsMobile from '../hooks/useIsMobile'
 import Avatar from '../components/Avatar'
 import ChatComposer from '../components/ChatComposer'
 import { useCall } from '../contexts/CallContext'
 import MediaViewer from '../components/MediaViewer'
 import MediaAttachment, { MediaItem } from '../components/MediaAttachment'
+import RichText from '../components/RichText'
+import SharedPostCard, { SharedPost } from '../components/SharedPostCard'
+import ReplyQuote, { ReplyTarget } from '../components/ReplyQuote'
+import SwipeToReply from '../components/SwipeToReply'
 
 interface Conversation {
   id: string
@@ -25,6 +32,7 @@ interface Conversation {
     isFromMe: boolean
   }
   unreadCount: number
+  isBlocked: boolean
 }
 
 interface Message {
@@ -33,6 +41,8 @@ interface Message {
   image?: string | null
   media?: MediaItem | null
   isSticker?: boolean
+  sharedPost?: SharedPost | null
+  replyTo?: ReplyTarget | null
   createdAt: string
   isFromMe: boolean
   senderId?: string
@@ -41,6 +51,7 @@ interface Message {
 const Messages = () => {
   const [selectedConversation, setSelectedConversation] = useState<string | null>(null)
   const [messages, setMessages] = useState<Message[]>([])
+  const [replyTo, setReplyTo] = useState<ReplyTarget | null>(null)
   const [typingUsers, setTypingUsers] = useState<Set<string>>(new Set())
   const [isTypingTimeout, setIsTypingTimeout] = useState<ReturnType<typeof setTimeout> | null>(null)
   const { socket } = useSocket()
@@ -50,6 +61,16 @@ const Messages = () => {
   const [viewing, setViewing] = useState<Message | null>(null)
   const [viewingUrl, setViewingUrl] = useState<string | null>(null)
   const { startCall, status: callStatus } = useCall()
+  const queryClient = useQueryClient()
+
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menuRef = useRef<HTMLDivElement>(null)
+  type ConfirmAction = 'clear' | 'delete' | 'block' | 'unblock' | null
+  const [confirm, setConfirm] = useState<ConfirmAction>(null)
+
+  // O botão "Conversar" do perfil manda para cá com ?c=<id>, para a conversa
+  // já abrir do lado em vez de só aparecer na lista.
+  const [searchParams, setSearchParams] = useSearchParams()
 
   const scrollToBottom = () => {
     if (messagesEndRef.current) {
@@ -67,6 +88,102 @@ const Messages = () => {
       return response.data
     }
   )
+
+  const activeConversation = conversations?.find((c) => c.id === selectedConversation)
+
+  /** Abre a conversa e zera o contador de não lidas. */
+  const openConversation = async (id: string) => {
+    setSelectedConversation(id)
+
+    try {
+      await api.post(`/conversations/${id}/read`)
+      queryClient.invalidateQueries('conversations')
+      // O selo do menu lateral vem de outra consulta e também precisa cair.
+      queryClient.invalidateQueries('unread-messages')
+    } catch {
+      // Falhar em marcar como lida não deve impedir a pessoa de ler.
+    }
+  }
+
+  // Conversa indicada na URL (vinda do perfil) abre sozinha, uma vez só.
+  useEffect(() => {
+    const wanted = searchParams.get('c')
+    if (!wanted || !conversations) return
+
+    if (conversations.some((c) => c.id === wanted)) {
+      openConversation(wanted)
+    }
+
+    searchParams.delete('c')
+    setSearchParams(searchParams, { replace: true })
+  }, [searchParams, conversations])
+
+  // Fecha o menu de opções ao clicar fora.
+  useEffect(() => {
+    if (!menuOpen) return
+
+    const onClickOutside = (event: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setMenuOpen(false)
+      }
+    }
+
+    document.addEventListener('mousedown', onClickOutside)
+    return () => document.removeEventListener('mousedown', onClickOutside)
+  }, [menuOpen])
+
+  const runConfirmedAction = async () => {
+    const action = confirm
+    const other = activeConversation?.user
+    setConfirm(null)
+    if (!action || !selectedConversation || !other) return
+
+    try {
+      if (action === 'clear') {
+        await api.delete(`/conversations/${selectedConversation}/messages`)
+        setMessages([])
+        toast.success('Conversa limpa.')
+      } else if (action === 'delete') {
+        await api.delete(`/conversations/${selectedConversation}`)
+        setSelectedConversation(null)
+        setMessages([])
+        toast.success('Contato apagado.')
+      } else if (action === 'block') {
+        await api.post(`/users/${other.username}/block`)
+        toast.success(`@${other.username} bloqueado.`)
+      } else {
+        await api.delete(`/users/${other.username}/block`)
+        toast.success(`@${other.username} desbloqueado.`)
+      }
+
+      queryClient.invalidateQueries('conversations')
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || 'Não foi possível concluir a ação.')
+    }
+  }
+
+  const CONFIRM_TEXTS: Record<Exclude<ConfirmAction, null>, { title: string; description: string; confirmText: string }> = {
+    clear: {
+      title: 'Limpar conversa',
+      description: 'Todas as mensagens desta conversa serão apagadas, para os dois lados. Não dá para desfazer.',
+      confirmText: 'Limpar'
+    },
+    delete: {
+      title: 'Apagar contato',
+      description: 'A conversa sai da sua lista e as mensagens são apagadas, para os dois lados. Não dá para desfazer.',
+      confirmText: 'Apagar'
+    },
+    block: {
+      title: 'Bloquear pessoa',
+      description: 'Vocês dois param de conseguir enviar mensagens um para o outro, e deixam de se seguir. Dá para desbloquear depois em Configurações.',
+      confirmText: 'Bloquear'
+    },
+    unblock: {
+      title: 'Desbloquear pessoa',
+      description: 'Vocês dois voltam a poder trocar mensagens.',
+      confirmText: 'Desbloquear'
+    }
+  }
 
   useQuery<Message[]>(
     ['messages', selectedConversation],
@@ -138,7 +255,12 @@ const Messages = () => {
     }
   }, [isTypingTimeout])
 
-  const sendMessage = async ({ content, image, stickerId }: { content: string; image: File | null; stickerId?: string }) => {
+  const sendMessage = async ({
+    content,
+    image,
+    stickerId,
+    replyToId
+  }: { content: string; image: File | null; stickerId?: string; replyToId?: string }) => {
     if (!selectedConversation) return
 
     // Para o indicador de digitação ao enviar.
@@ -152,11 +274,13 @@ const Messages = () => {
     form.append('content', content)
     if (image) form.append('image', image)
     if (stickerId) form.append('stickerId', stickerId)
+    if (replyToId) form.append('replyToId', replyToId)
 
     const response = await api.post(`/conversations/${selectedConversation}/messages`, form)
 
     // Só adiciona a mensagem localmente, não via socket (evita duplicação)
     setMessages(prev => [...prev, response.data])
+    setReplyTo(null)
   }
 
   // Sinaliza digitação enquanto o usuário escreve, com parada automática após
@@ -256,7 +380,7 @@ const Messages = () => {
                 {conversations?.map((conversation) => (
                   <div
                     key={conversation.id}
-                    onClick={() => setSelectedConversation(conversation.id)}
+                    onClick={() => openConversation(conversation.id)}
                     className={`p-4 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800 ${
                       selectedConversation === conversation.id ? 'bg-gray-100 dark:bg-gray-800' : ''
                     }`}
@@ -329,14 +453,18 @@ const Messages = () => {
                     src={conversations?.find(c => c.id === selectedConversation)?.user.avatar}
                     size={isMobile ? 40 : 32}
                   />
-                  <div>
-                    <p className={`${isMobile ? 'text-heading-xs' : 'font-medium'} text-gray-900 dark:text-gray-100`}>
+                  {/* Clicar no nome ou na foto abre o perfil da pessoa. */}
+                  <Link
+                    to={`/profile/${conversations?.find(c => c.id === selectedConversation)?.user.username}`}
+                    className="min-w-0"
+                  >
+                    <p className={`${isMobile ? 'text-heading-xs' : 'font-medium'} text-gray-900 dark:text-gray-100 truncate hover:underline`}>
                       {conversations?.find(c => c.id === selectedConversation)?.user.name}
                     </p>
-                    <p className="text-caption">
+                    <p className="text-caption truncate">
                       @{conversations?.find(c => c.id === selectedConversation)?.user.username}
                     </p>
-                  </div>
+                  </Link>
                 </div>
                 <div className="flex items-center gap-1">
                   {/* Chamadas: desabilitadas enquanto já existe uma em curso. */}
@@ -364,17 +492,82 @@ const Messages = () => {
                   >
                     <Video className="w-5 h-5" />
                   </button>
-                  <button className="p-2 rounded-full text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800">
-                    <MoreVertical className="w-4 h-4" />
-                  </button>
+                  <div className="relative" ref={menuRef}>
+                    <button
+                      onClick={() => setMenuOpen((open) => !open)}
+                      title="Mais opções"
+                      aria-label="Mais opções"
+                      aria-expanded={menuOpen}
+                      className="p-2 rounded-full text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
+                    >
+                      <MoreVertical className="w-4 h-4" />
+                    </button>
+
+                    {menuOpen && (
+                      <div className="absolute right-0 top-11 w-56 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl shadow-lg py-1 z-30">
+                        <button
+                          onClick={() => { setMenuOpen(false); setConfirm('clear') }}
+                          className="w-full flex items-center gap-3 px-3 py-2.5 text-left text-body-sm text-gray-900 dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-gray-800"
+                        >
+                          <Eraser className="w-4 h-4 shrink-0" />
+                          Limpar conversa
+                        </button>
+
+                        <button
+                          onClick={() => { setMenuOpen(false); setConfirm('delete') }}
+                          className="w-full flex items-center gap-3 px-3 py-2.5 text-left text-body-sm text-gray-900 dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-gray-800"
+                        >
+                          <Trash2 className="w-4 h-4 shrink-0" />
+                          Apagar contato
+                        </button>
+
+                        <button
+                          onClick={() => { setMenuOpen(false); setConfirm(activeConversation?.isBlocked ? 'unblock' : 'block') }}
+                          className={`w-full flex items-center gap-3 px-3 py-2.5 text-left text-body-sm hover:bg-gray-50 dark:hover:bg-gray-800 ${
+                            activeConversation?.isBlocked
+                              ? 'text-gray-900 dark:text-gray-100'
+                              : 'text-red-600'
+                          }`}
+                        >
+                          {activeConversation?.isBlocked ? (
+                            <>
+                              <ShieldOff className="w-4 h-4 shrink-0" />
+                              Desbloquear
+                            </>
+                          ) : (
+                            <>
+                              <Ban className="w-4 h-4 shrink-0" />
+                              Bloquear
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
 
               {/* Mensagens */}
               <div className={`flex-1 overflow-y-auto space-y-4 messages-area ${isMobile ? 'pt-20 pb-24 px-4 h-screen' : 'p-4'}`}>
                 {messages.map((message) => (
-                    <div
+                    <SwipeToReply
                       key={message.id}
+                      onReply={() =>
+                        setReplyTo({
+                          id: message.id,
+                          content: message.content || '',
+                          isSticker: message.isSticker,
+                          mediaKind: message.isSticker
+                            ? 'sticker'
+                            : message.media?.kind ?? (message.image ? 'image' : null),
+                          // Numa conversa privada só há duas pessoas.
+                          author: message.isFromMe
+                            ? user ?? null
+                            : activeConversation?.user ?? null
+                        })
+                      }
+                    >
+                    <div
                       className={`flex ${message.isFromMe ? 'justify-end' : 'justify-start'}`}
                     >
                       <div
@@ -390,6 +583,15 @@ const Messages = () => {
                               : 'bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-gray-100'
                         }`}
                       >
+                        {message.replyTo && (
+                          <ReplyQuote
+                            reply={message.replyTo}
+                            meId={user?.id}
+                            onOwnBubble={message.isFromMe && !!message.content}
+                            className="mb-1.5"
+                          />
+                        )}
+
                         {message.media && (
                           <div className="mb-1 max-w-sm">
                             <MediaAttachment item={message.media} onOpenImage={setViewingUrl} />
@@ -413,7 +615,28 @@ const Messages = () => {
                             />
                           </button>
                         )}
-                        {message.content && <p className="text-sm">{message.content}</p>}
+                        {message.sharedPost && (
+                          <div className={message.content ? 'mb-2' : ''}>
+                            <SharedPostCard
+                              post={message.sharedPost}
+                              // Numa conversa privada só há duas pessoas: quem
+                              // compartilhou é eu ou a outra ponta.
+                              sharedBy={message.isFromMe ? user : activeConversation?.user}
+                              sharedByMe={message.isFromMe}
+                            />
+                          </div>
+                        )}
+                        {message.content && (
+                          <p className="text-sm whitespace-pre-wrap">
+                            <RichText
+                              linkClassName={
+                                message.isFromMe ? 'underline decoration-white/60' : undefined
+                              }
+                            >
+                              {message.content}
+                            </RichText>
+                          </p>
+                        )}
                         <p className={`text-xs mt-1 ${
                           !message.content
                             ? 'text-gray-500 dark:text-gray-400'
@@ -423,6 +646,7 @@ const Messages = () => {
                         </p>
                       </div>
                     </div>
+                    </SwipeToReply>
                 ))}
                 
                 {/* Indicador de digitação */}
@@ -447,6 +671,9 @@ const Messages = () => {
                   onSend={sendMessage}
                   onDraftChange={handleDraftChange}
                   placeholder="Digite sua mensagem..."
+                  replyTo={replyTo}
+                  onCancelReply={() => setReplyTo(null)}
+                  meId={user?.id}
                 />
               </div>
             </>
@@ -478,6 +705,15 @@ const Messages = () => {
           onClose={() => setViewing(null)}
         />
       )}
+
+      <ConfirmDialog
+        open={!!confirm}
+        title={confirm ? CONFIRM_TEXTS[confirm].title : ''}
+        description={confirm ? CONFIRM_TEXTS[confirm].description : ''}
+        confirmText={confirm ? CONFIRM_TEXTS[confirm].confirmText : ''}
+        onConfirm={runConfirmedAction}
+        onClose={() => setConfirm(null)}
+      />
     </div>
   )
 }

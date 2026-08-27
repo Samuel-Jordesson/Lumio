@@ -2,6 +2,7 @@ import { NavLink, Link } from 'react-router-dom'
 import { Home, User, MessageCircle, Compass, Plus, Globe, Settings, PanelLeftClose, PanelLeftOpen, Users, Ticket } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import Logo from './Logo'
+import useUnreadMessages from '../hooks/useUnreadMessages'
 
 interface SidebarProps {
   onNewPost: () => void
@@ -11,11 +12,12 @@ interface SidebarProps {
 
 const Sidebar: React.FC<SidebarProps> = ({ onNewPost, collapsed, onToggleCollapsed }) => {
   const { user, isAdmin } = useAuth()
+  const unreadMessages = useUnreadMessages()
 
   const navItems = [
     { path: '/', icon: Home, label: 'Início' },
     { path: '/explore', icon: Compass, label: 'Explorar' },
-    { path: '/messages', icon: MessageCircle, label: 'Mensagens' },
+    { path: '/messages', icon: MessageCircle, label: 'Mensagens', badge: unreadMessages },
     { path: '/chat', icon: Globe, label: 'Chat geral' },
     { path: `/profile/${user?.username}`, icon: User, label: 'Perfil' },
     { path: '/settings', icon: Settings, label: 'Configurações' },
@@ -71,7 +73,16 @@ const Sidebar: React.FC<SidebarProps> = ({ onNewPost, collapsed, onToggleCollaps
             >
               {({ isActive }) => (
                 <>
-                  <item.icon className="w-6 h-6 shrink-0" strokeWidth={isActive ? 2.5 : 1.75} />
+                  <span className="relative shrink-0">
+                    <item.icon className="w-6 h-6" strokeWidth={isActive ? 2.5 : 1.75} />
+                    {!!item.badge && item.badge > 0 && (
+                      // Sobre o ícone, e não ao lado do rótulo: assim continua
+                      // visível com o menu recolhido, quando o texto some.
+                      <span className="absolute -top-1 -right-1.5 min-w-[18px] h-[18px] px-1 flex items-center justify-center rounded-full bg-red-500 text-white text-[11px] font-semibold leading-none">
+                        {item.badge > 99 ? '99+' : item.badge}
+                      </span>
+                    )}
+                  </span>
                   {!collapsed && <span>{item.label}</span>}
                 </>
               )}

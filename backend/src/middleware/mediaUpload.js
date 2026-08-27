@@ -1,21 +1,19 @@
 const multer = require('multer');
+const storage = require('../lib/storage');
 
 // Upload de mídia (imagem, vídeo, áudio e arquivos).
 //
-// Continua usando memoryStorage porque o arquivo é gravado em disco logo em
-// seguida por lib/storage. Por isso o teto de tamanho é obrigatório: o buffer
-// inteiro passa pela RAM, e sem limite um upload grande derruba o processo.
-const MB = 1024 * 1024;
+// Grava em disco enquanto o arquivo chega, em vez de acumular na memória. Foi o
+// que permitiu aceitar arquivos grandes: com `memoryStorage`, um vídeo de vários
+// GB derrubaria o processo por falta de RAM antes de chegar ao fim.
+//
+// O multer escreve direto na pasta definitiva, então `lib/storage` não precisa
+// copiar nada depois — só descrever o arquivo.
+const GB = 1024 * 1024 * 1024;
 
-const MAX_BYTES = 100 * MB;
-
-// Tetos por categoria, aplicados depois que o multer identifica o tipo.
-const LIMIT_BY_KIND = {
-  image: 10 * MB,
-  video: 100 * MB,
-  audio: 25 * MB,
-  file: 25 * MB
-};
+// Teto alto, mas não ausente: sem nenhum limite, uma requisição maliciosa
+// escreveria até encher o disco do servidor.
+const MAX_BYTES = 10 * GB;
 
 const ALLOWED_FILE_TYPES = new Set([
   'application/pdf',
@@ -57,27 +55,28 @@ const fileFilter = (req, file, cb) => {
   cb(new Error(`Tipo de arquivo não suportado: ${file.mimetype}`), false);
 };
 
-const humanMb = (bytes) => `${Math.round(bytes / MB)}MB`;
+const humanSize = (bytes) => `${Math.round(bytes / GB)}GB`;
 
-// Aplica o limite específico da categoria. O multer só conhece um teto global,
-// então a checagem fina acontece aqui, depois do parse.
-const enforceKindLimits = (files) => {
-  for (const file of files) {
-    const kind = kindOf(file.mimetype);
-    const limit = LIMIT_BY_KIND[kind];
-
-    if (file.size > limit) {
-      const label = { image: 'Imagens', video: 'Vídeos', audio: 'Áudios', file: 'Arquivos' }[kind];
-      const error = new Error(`${label} podem ter no máximo ${humanMb(limit)}.`);
-      error.status = 400;
-      throw error;
-    }
-  }
-};
+// Grava direto na pasta definitiva (uploads/AAAA-MM), com nome aleatório vindo
+// do mimetype — nunca do nome enviado pelo cliente.
+const diskStorage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    storage
+      .destinationDir()
+      .then(({ folder, dir }) => {
+        // Guardado no próprio arquivo para `lib/storage.save` montar a URL sem
+        // recalcular a pasta — o mês poderia virar entre uma coisa e outra.
+        file.folder = folder;
+        cb(null, dir);
+      })
+      .catch(cb);
+  },
+  filename: (req, file, cb) => cb(null, storage.generateName(file))
+});
 
 const createUpload = (maxFiles) =>
   multer({
-    storage: multer.memoryStorage(),
+    storage: diskStorage,
     fileFilter,
     limits: { fileSize: MAX_BYTES, files: maxFiles }
   });
@@ -91,7 +90,7 @@ const mediaUpload = (field, maxFiles) => (req, res, next) => {
   handler(req, res, (error) => {
     if (error) {
       if (error.code === 'LIMIT_FILE_SIZE') {
-        return res.status(400).json({ message: `O arquivo pode ter no máximo ${humanMb(MAX_BYTES)}.` });
+        return res.status(400).json({ message: `O arquivo pode ter no máximo ${humanSize(MAX_BYTES)}.` });
       }
       if (error.code === 'LIMIT_FILE_COUNT') {
         return res.status(400).json({ message: `Envie no máximo ${maxFiles} arquivos.` });
@@ -99,14 +98,8 @@ const mediaUpload = (field, maxFiles) => (req, res, next) => {
       return res.status(400).json({ message: error.message || 'Falha ao enviar o arquivo.' });
     }
 
-    try {
-      const files = req.files ? (Array.isArray(req.files) ? req.files : [req.files]) : [];
-      enforceKindLimits(req.file ? [req.file] : files);
-      next();
-    } catch (limitError) {
-      res.status(limitError.status || 400).json({ message: limitError.message });
-    }
+    next();
   });
 };
 
-module.exports = { mediaUpload, kindOf, LIMIT_BY_KIND };
+module.exports = { mediaUpload, kindOf, MAX_BYTES };

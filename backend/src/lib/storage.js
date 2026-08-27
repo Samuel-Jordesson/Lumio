@@ -63,14 +63,41 @@ const currentFolder = () => {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 };
 
-async function save(file) {
+// Pasta de destino do upload, criada sob demanda. O multer grava direto aqui.
+async function destinationDir() {
   const folder = currentFolder();
   const dir = path.join(UPLOAD_ROOT, folder);
   await fs.mkdir(dir, { recursive: true });
+  return { folder, dir };
+}
 
-  // Nome aleatório: não confia no nome enviado pelo cliente (evita path
-  // traversal e colisões).
-  const name = `${crypto.randomUUID()}${extensionFor(file)}`;
+// Nome aleatório: não confia no nome enviado pelo cliente (evita path traversal
+// e colisões).
+const generateName = (file) => `${crypto.randomUUID()}${extensionFor(file)}`;
+
+/**
+ * Monta os metadados do arquivo já gravado.
+ *
+ * O multer escreve o arquivo em disco enquanto ele chega (`diskStorage`), então
+ * aqui não há nada para gravar — só descrever. É isso que torna possível aceitar
+ * arquivos grandes: em nenhum momento o conteúdo inteiro fica na memória.
+ *
+ * O caminho com `file.buffer` continua para quem ainda envia em memória.
+ */
+async function save(file) {
+  if (file.path) {
+    // `file.folder` é posto pelo diskStorage do middleware de upload.
+    return {
+      url: `${PUBLIC_PREFIX}/${file.folder}/${file.filename}`,
+      kind: kindFor(file.mimetype),
+      mimeType: file.mimetype,
+      size: file.size,
+      name: file.originalname || file.filename
+    };
+  }
+
+  const { folder, dir } = await destinationDir();
+  const name = generateName(file);
   await fs.writeFile(path.join(dir, name), file.buffer);
 
   return {
@@ -100,4 +127,13 @@ async function remove(url) {
   }
 }
 
-module.exports = { save, remove, kindFor, INLINE_TYPES, UPLOAD_ROOT, PUBLIC_PREFIX };
+module.exports = {
+  save,
+  remove,
+  kindFor,
+  destinationDir,
+  generateName,
+  INLINE_TYPES,
+  UPLOAD_ROOT,
+  PUBLIC_PREFIX
+};

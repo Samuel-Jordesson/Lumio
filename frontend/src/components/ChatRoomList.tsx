@@ -3,6 +3,8 @@ import { useQuery, useQueryClient } from 'react-query'
 import { Search, Plus, Hash, Trash2, X, Volume2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { api } from '../services/api'
+import { useAuth } from '../contexts/AuthContext'
+import Avatar from './Avatar'
 
 export interface ChatRoom {
   id: string
@@ -11,7 +13,9 @@ export interface ChatRoom {
   type: 'text' | 'voice'
   messagesCount: number
   inCall: number
-  isOwner: boolean
+  /** Alguns dos que estão na chamada, para mostrar os rostos. */
+  inCallUsers: { id: string; name: string; avatar?: string | null }[]
+  canDelete: boolean
 }
 
 interface ChatRoomListProps {
@@ -26,6 +30,7 @@ const ChatRoomList: React.FC<ChatRoomListProps> = ({ activeRoomId, onSelect, cla
   const [newName, setNewName] = useState('')
   const [newType, setNewType] = useState<'text' | 'voice'>('text')
   const [isSaving, setIsSaving] = useState(false)
+  const { isAdmin } = useAuth()
 
   const queryClient = useQueryClient()
   const query = search.trim()
@@ -85,17 +90,21 @@ const ChatRoomList: React.FC<ChatRoomListProps> = ({ activeRoomId, onSelect, cla
             />
           </div>
 
-          <button
-            onClick={() => setCreating((open) => !open)}
-            title="Criar chat"
-            aria-label="Criar chat"
-            className="p-2 rounded-xl text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-800 shrink-0"
-          >
-            {creating ? <X className="w-5 h-5" /> : <Plus className="w-5 h-5" />}
-          </button>
+          {/* Criar chat é ação de moderação. Esconder o botão é só conforto:
+              quem protege de verdade é o `requireAdmin` no servidor. */}
+          {isAdmin && (
+            <button
+              onClick={() => setCreating((open) => !open)}
+              title="Criar chat"
+              aria-label="Criar chat"
+              className="p-2 rounded-xl text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-800 shrink-0"
+            >
+              {creating ? <X className="w-5 h-5" /> : <Plus className="w-5 h-5" />}
+            </button>
+          )}
         </div>
 
-        {creating && (
+        {isAdmin && creating && (
           <div className="mt-2 space-y-2">
             {/* Tipo do chat: texto ou chamada, escolhido antes do nome. */}
             <div className="grid grid-cols-2 gap-2">
@@ -173,17 +182,38 @@ const ChatRoomList: React.FC<ChatRoomListProps> = ({ activeRoomId, onSelect, cla
                 >
                   {room.name}
                 </p>
-                <p className="text-caption">
-                  {room.type === 'voice'
-                    ? room.inCall > 0
-                      ? `${room.inCall} na chamada`
-                      : 'Chamada de voz/vídeo'
-                    : `${room.messagesCount} ${room.messagesCount === 1 ? 'mensagem' : 'mensagens'}`}
-                </p>
+                {room.type === 'voice' && room.inCall > 0 ? (
+                  // Com gente na chamada, os rostos dizem mais que o número:
+                  // dá para reconhecer quem está antes de entrar.
+                  <div className="flex items-center gap-1.5 mt-0.5">
+                    <div className="flex -space-x-1.5">
+                      {room.inCallUsers.map((participant) => (
+                        <span
+                          key={participant.id}
+                          title={participant.name}
+                          className="rounded-full ring-2 ring-white dark:ring-gray-900"
+                        >
+                          <Avatar name={participant.name} src={participant.avatar} size={18} />
+                        </span>
+                      ))}
+                    </div>
+                    <span className="text-caption">
+                      {room.inCall > room.inCallUsers.length
+                        ? `+${room.inCall - room.inCallUsers.length} · ${room.inCall} na chamada`
+                        : `${room.inCall} na chamada`}
+                    </span>
+                  </div>
+                ) : (
+                  <p className="text-caption">
+                    {room.type === 'voice'
+                      ? 'Chamada de voz/vídeo'
+                      : `${room.messagesCount} ${room.messagesCount === 1 ? 'mensagem' : 'mensagens'}`}
+                  </p>
+                )}
               </div>
 
               {/* Só o criador vê a opção de apagar; a sala padrão não tem dono. */}
-              {room.isOwner && (
+              {room.canDelete && (
                 <button
                   onClick={(e) => {
                     e.stopPropagation()

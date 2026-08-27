@@ -1,6 +1,6 @@
 # Lumio
 
-Rede social da comunidade de Barcarena. Reúne feed de publicações, mensagens privadas, salas de chat público e chamadas de voz e vídeo em um só lugar.
+Rede social privada, fechada por convite. Reúne feed de publicações, mensagens privadas, salas de chat público e chamadas de voz e vídeo em um só lugar.
 
 ---
 
@@ -72,9 +72,31 @@ Ao entrar, aparecem duas abas a mais no menu lateral, sob o título **Administra
 | Bloquear acesso | A conta para de funcionar imediatamente, mesmo se a pessoa já estiver logada. |
 | Apagar usuário | Remove a conta e tudo que é dela. Não dá para desfazer. |
 
+Além disso, só administradores criam e apagam salas do chat geral.
+
 **Convites** — o botão **Convidar** gera um código novo. A lista tem duas abas, *Disponíveis* e *Utilizados*; nos utilizados aparece quem entrou com cada código e quando. Um código ainda não usado pode ser copiado ou cancelado.
 
 O administrador também pode **apagar publicações de qualquer pessoa**: no feed, o ícone de lixeira aparece no canto dos posts alheios.
+
+### Administrador principal
+
+Uma conta pode ser marcada como **administrador principal**, definindo o email dela em `ROOT_ADMIN_EMAIL` no `backend/.env`:
+
+```
+ROOT_ADMIN_EMAIL=voce@exemplo.com
+```
+
+Essa conta:
+
+- **não aparece** na lista de usuários do painel, nem em buscas por nome, usuário ou email — nem para ela mesma;
+- **não pode** ser rebaixada, bloqueada, silenciada nem apagada por ninguém, incluindo outros administradores;
+- **é sempre administradora**, mesmo que o banco de dados diga o contrário.
+
+Os demais administradores continuam aparecendo e sendo gerenciáveis normalmente. Promover alguém a administrador não torna essa pessoa invisível.
+
+O status fica numa variável de ambiente, e não numa coluna do banco, de propósito: assim nenhuma rota da API tem como concedê-lo ou retirá-lo, nem por engano nem por falha de validação. Para mudar quem é o administrador principal é preciso ter acesso ao servidor.
+
+Um cuidado: o vínculo é pelo **email**. Trocar o email da conta em Configurações faz perder o status até a variável ser atualizada no servidor.
 
 ### Proteções
 
@@ -95,11 +117,21 @@ A página inicial tem duas abas:
 - **Feed** — todas as publicações da rede.
 - **Seguindo** — só de quem você segue.
 
-Para publicar, use a caixa no topo. Você pode escrever um texto e anexar imagens, vídeos, áudios ou arquivos. Em cada publicação dá para curtir e comentar; o comentário abre num modal, sem sair da página.
+Para publicar, use a caixa no topo. Você pode escrever um texto e anexar imagens, vídeos, áudios ou arquivos. Em cada publicação dá para curtir, comentar e compartilhar; o comentário abre num modal, sem sair da página.
+
+**Links são reconhecidos automaticamente.** Enquanto você escreve, o compositor avisa quais trechos vão virar link, e na publicação eles ficam clicáveis. Funciona com ou sem `https://` na frente. Nomes de arquivo como `relatorio.pdf` não viram link.
+
+**Compartilhar** abre uma janela com duas abas: *Contatos*, com as pessoas com quem você já conversa, e *Chat geral*, com as salas de texto. Dá para mandar para vários destinos seguidos sem fechar a janela.
+
+No chat a publicação chega como um **card**: foto, nome, nível e @ de quem publicou, e abaixo o conteúdo — texto, imagem ou vídeo. O card guarda uma referência à publicação, não uma cópia do texto, então acompanha edições do autor. Se a publicação for apagada, o card passa a dizer que ela foi removida.
 
 ### Explorar
 
 Busca no topo e abas para filtrar o resultado entre **Posts**, **Usuários**, **Fotos** e **Vídeos**. A busca não diferencia maiúsculas de minúsculas.
+
+**Assuntos (#).** Escreva `#carro` numa publicação e o assunto vira pesquisável. Buscar por `carro` — com ou sem o `#` — traz as publicações marcadas, mesmo que a palavra não apareça solta no texto. As tags ficam clicáveis dentro das publicações e das mensagens.
+
+Ao lado dos resultados há o painel **Em alta**, com os assuntos do momento. O ranking usa as publicações dos últimos 7 dias, com as buscas como sinal secundário — publicar pesa mais que buscar, porque cria conteúdo e custa mais. Cada publicação pode ter até 10 assuntos, para ninguém empurrar um post para dezenas de tags de uma vez.
 
 ### Perfil
 
@@ -111,23 +143,51 @@ Quem não tem foto aparece com um círculo colorido e a inicial do nome — a co
 
 Conversas privadas, uma a uma. Digitando aparece o indicador para a outra pessoa, e as mensagens chegam na hora.
 
-O botão **+** ao lado do campo de texto abre um menu para enviar imagem, vídeo, áudio ou arquivo. Também dá para mandar figurinhas, que aparecem menores que as fotos; clicar numa figurinha permite adicioná-la às suas. Fotos abrem em tela cheia ao clicar.
+A lista fica ordenada pela conversa mais recente: mandar ou receber mensagem sobe a conversa para o topo. O número vermelho mostra quantas mensagens chegaram desde a última vez que você abriu aquela conversa, e some ao abri-la.
 
-No topo da conversa há dois botões de chamada: **voz** e **vídeo**.
+O mesmo número aparece sobre o ícone **Mensagens** no menu lateral, somando todas as conversas — inclusive com o menu recolhido, quando o rótulo some.
+
+**Responder a uma mensagem**, como no WhatsApp: no computador, passe o mouse pela mensagem e clique no ícone de responder; no celular, **arraste a mensagem para a direita**. A citação aparece acima do campo de texto e, depois de enviada, dentro da própria resposta. Se a mensagem original for apagada, a citação deixa de existir.
+
+Clicar no nome ou na foto no topo da conversa abre o perfil da pessoa. O menu de três pontos ao lado das chamadas oferece:
+
+- **Limpar conversa** — apaga as mensagens e mantém o contato na lista.
+- **Apagar contato** — tira a conversa da lista e apaga as mensagens.
+- **Bloquear** / **Desbloquear** — veja abaixo.
+
+As duas primeiras valem para os dois lados: o Lumio guarda uma única cópia da conversa, não uma por pessoa.
+
+O botão **+** ao lado do campo de texto abre um menu para enviar imagem, vídeo, áudio ou arquivo.
+
+O botão de carinha abre as **figurinhas**, num painel parecido com o do WhatsApp: grade larga, com o botão **Criar** sempre na primeira posição. Aceita PNG, JPG, **GIF** e WebP, então figurinha animada funciona. As figurinhas aparecem menores que as fotos; clicar numa que outra pessoa mandou permite adicioná-la às suas. Fotos abrem em tela cheia ao clicar.
+
+No topo da conversa há dois botões de chamada: **voz** e **vídeo**. O botão de conversar no perfil de alguém já abre a conversa aberta ao lado, em vez de só adicioná-la à lista.
+
+### Bloqueio
+
+Bloquear alguém faz vocês dois pararem de trocar mensagens — nos dois sentidos, para que bloquear não sirva apenas para silenciar a si mesmo. Também desfaz o vínculo de seguir dos dois lados.
+
+A lista de quem você bloqueou fica em **Configurações > Bloqueados**, com o botão de desbloquear.
 
 ### Chat geral
 
-Salas públicas, abertas a qualquer pessoa. A lista fica na lateral, com busca e um botão para criar sala nova. Ao criar, você escolhe o tipo:
+Salas públicas: qualquer pessoa lê e escreve em qualquer sala. A lista fica na lateral, com busca.
+
+**Criar salas é exclusivo dos administradores** — para as demais pessoas o botão de criar nem aparece. Ao criar, o administrador escolhe o tipo:
 
 - **Sala de mensagens** — conversa em texto, como um grupo.
 - **Sala de chamada** — sala de voz e vídeo no estilo do Discord: as pessoas entram e saem quando quiserem.
+
+Administradores também apagam salas, inclusive as criadas por outro administrador. A sala padrão não tem dono e não pode ser apagada por ninguém.
 
 ### Chamadas
 
 Funcionam em dois formatos:
 
 - **Um para um**, a partir do topo de uma conversa privada. Quem recebe vê um aviso com opção de aceitar ou recusar.
-- **Em grupo**, nas salas de chamada do chat geral. Limite de **8 pessoas** por sala.
+- **Em grupo**, nas salas de chamada do chat geral. Limite de **8 pessoas** por sala. Na lista de salas aparecem os rostos de quem está na chamada, ao lado da quantidade.
+
+Assim que a chamada é atendida, um cronômetro mostra há quanto tempo ela dura — inclusive com a chamada minimizada. Enquanto está apenas tocando, nada é contado.
 
 Durante a chamada você pode:
 
@@ -154,11 +214,12 @@ Página própria, com menu lateral:
 - **Notificações** — ligar ou desligar os avisos do navegador.
 - **Tema** — claro ou escuro. A escolha fica salva no seu perfil, então acompanha você em qualquer dispositivo onde entrar.
 - **Chamadas** — conceder e conferir as permissões de câmera e microfone.
+- **Bloqueados** — quem você bloqueou, com a opção de desbloquear.
 - **Sair** — encerra a sessão, com confirmação antes.
 
 ### No celular
 
-O layout se adapta: a caixa de publicar vai para o topo e a navegação fica numa barra embaixo, com acesso ao feed, explorar, chat geral, mensagens e perfil.
+O layout se adapta: a caixa de publicar vai para o topo e a navegação fica numa barra embaixo, com acesso ao feed, explorar, chat geral, mensagens e perfil. O topo não tem campo de busca — o espaço é curto, e a busca fica na aba Explorar.
 
 Transmitir a tela é a única função que não funciona no celular, porque praticamente nenhum navegador móvel oferece esse recurso.
 
@@ -166,14 +227,11 @@ Transmitir a tela é a única função que não funciona no celular, porque prat
 
 ## Limites de arquivo
 
-| Tipo | Tamanho máximo |
-|---|---|
-| Imagem | 10 MB |
-| Vídeo | 100 MB |
-| Áudio | 25 MB |
-| Documento | 25 MB |
+Não há limite por tipo, e o tamanho aceito não aparece na interface. O teto técnico é de **10 GB** por arquivo — existe só para que uma requisição maliciosa não encha o disco do servidor.
 
-Formatos aceitos: JPEG, PNG, GIF e WebP; MP4 e WebM; MP3, WAV, OGG e WebM; PDF, ZIP, TXT, CSV, Word e Excel.
+Isso é possível porque o arquivo é gravado em disco enquanto chega, em vez de acumular na memória: em nenhum momento o conteúdo inteiro fica na RAM.
+
+Formatos aceitos: JPEG, PNG, GIF e WebP; MP4, WebM e MOV; MP3, WAV, OGG e WebM; PDF, ZIP, TXT, CSV, Word e Excel.
 
 A lista é fechada de propósito. SVG ficou de fora porque é XML e pode conter scripts.
 
@@ -230,6 +288,7 @@ O servidor recusa iniciar se `DATABASE_URL` ou `JWT_SECRET` estiverem faltando, 
 Variáveis opcionais:
 
 - `CORS_ORIGINS` — endereços extras autorizados, separados por vírgula.
+- `ROOT_ADMIN_EMAIL` — email do administrador principal (veja **Administração**).
 
 ### 4. Preparar o banco
 
@@ -285,6 +344,9 @@ cd frontend && npm run build    # build de produção
 | `notifications` | notificações |
 | `conversation_participants` | quem participa de cada conversa |
 | `invite_codes` | convites gerados, usados e disponíveis |
+| `blocks` | bloqueios entre pessoas |
+| `hashtags` | assuntos marcados com # |
+| `post_hashtags` | ligação entre publicações e assuntos |
 
 ---
 
@@ -311,11 +373,14 @@ cd frontend && npm run build    # build de produção
 - `GET /api/posts` — feed
 - `POST /api/posts` — publicar
 - `POST /api/posts/:id/like` — curtir ou descurtir
-- `GET /api/posts/trending` — em alta
+- `GET /api/posts/trending` — publicações em alta
+- `GET /api/posts/hashtags/trending` — assuntos (#) em alta
 
 ### Conversas
 
 - `GET /api/conversations` — lista
+- `GET /api/conversations/unread-count` — total de mensagens não lidas
+- `POST /api/conversations/:id/read` — marcar como lida
 - `POST /api/conversations` — iniciar
 - `GET /api/conversations/:id/messages` — mensagens
 - `POST /api/conversations/:id/messages` — enviar
