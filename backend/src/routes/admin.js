@@ -2,7 +2,6 @@ const express = require('express');
 const prisma = require('../lib/prisma');
 const auth = require('../middleware/auth');
 const requireAdmin = require('../middleware/admin');
-const { generateCode } = require('../lib/invites');
 const { isRootAdminEmail, rootEmail } = require('../lib/rootAdmin');
 
 const router = express.Router();
@@ -150,87 +149,6 @@ router.delete('/users/:id', async (req, res) => {
   } catch (error) {
     console.error('Admin delete user error:', error);
     res.status(500).json({ message: 'Erro ao apagar usuário.' });
-  }
-});
-
-// @route   GET /api/admin/invites
-// @desc    Lista os convites, usados e não usados
-router.get('/invites', async (req, res) => {
-  try {
-    const invites = await prisma.inviteCode.findMany({
-      orderBy: { createdAt: 'desc' },
-      take: 200,
-      select: {
-        id: true,
-        code: true,
-        note: true,
-        usedAt: true,
-        createdAt: true,
-        createdBy: { select: { id: true, name: true, username: true } },
-        usedBy: { select: { id: true, name: true, username: true, avatar: true } }
-      }
-    });
-
-    res.json(invites);
-  } catch (error) {
-    console.error('Admin list invites error:', error);
-    res.status(500).json({ message: 'Erro ao carregar convites.' });
-  }
-});
-
-// @route   POST /api/admin/invites
-// @desc    Gera um novo código de convite
-router.post('/invites', async (req, res) => {
-  try {
-    const note = typeof req.body?.note === 'string' ? req.body.note.trim().slice(0, 120) : null;
-
-    // O código é aleatório e único no banco. A colisão é praticamente
-    // impossível, mas se acontecer é melhor tentar de novo do que falhar.
-    for (let attempt = 0; attempt < 5; attempt += 1) {
-      try {
-        const invite = await prisma.inviteCode.create({
-          data: { code: generateCode(), note: note || null, createdById: req.user.id },
-          select: {
-            id: true,
-            code: true,
-            note: true,
-            usedAt: true,
-            createdAt: true,
-            createdBy: { select: { id: true, name: true, username: true } },
-            usedBy: { select: { id: true, name: true, username: true, avatar: true } }
-          }
-        });
-        return res.status(201).json(invite);
-      } catch (error) {
-        if (error.code !== 'P2002') throw error;
-      }
-    }
-
-    res.status(500).json({ message: 'Não foi possível gerar um código. Tente de novo.' });
-  } catch (error) {
-    console.error('Admin create invite error:', error);
-    res.status(500).json({ message: 'Erro ao gerar convite.' });
-  }
-});
-
-// @route   DELETE /api/admin/invites/:id
-// @desc    Cancela um convite ainda não usado
-router.delete('/invites/:id', async (req, res) => {
-  try {
-    // `usedAt: null` na condição: apagar um convite já usado apagaria o
-    // registro de quem entrou por ele, que é justamente o histórico útil.
-    const result = await prisma.inviteCode.deleteMany({
-      where: { id: req.params.id, usedAt: null }
-    });
-
-    if (result.count === 0) {
-      return res.status(400).json({ message: 'Convite não encontrado ou já utilizado.' });
-    }
-
-    res.json({ message: 'Convite cancelado.' });
-  } catch (error) {
-    console.error('Admin delete invite error:', error);
-    res.status(500).json({ message: 'Erro ao cancelar convite.' });
   }
 });
 

@@ -1,5 +1,5 @@
 import { NavLink, Link } from 'react-router-dom'
-import { Home, User, MessageCircle, Compass, Plus, Globe, Settings, PanelLeftClose, PanelLeftOpen, Users, Ticket } from 'lucide-react'
+import { Home, User, MessageCircle, Compass, Plus, Globe, Settings, PanelLeftClose, PanelLeftOpen, Users } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import Logo from './Logo'
 import useUnreadMessages from '../hooks/useUnreadMessages'
@@ -27,7 +27,6 @@ const Sidebar: React.FC<SidebarProps> = ({ onNewPost, collapsed, onToggleCollaps
   // que são ferramentas de moderação, não navegação comum.
   const adminItems = [
     { path: '/admin/usuarios', icon: Users, label: 'Usuários' },
-    { path: '/admin/convites', icon: Ticket, label: 'Convites' },
   ]
 
   // A sidebar vai do topo ao rodapé (z-40, acima do header) e carrega a logo,

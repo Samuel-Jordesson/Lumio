@@ -4,47 +4,8 @@ const jwt = require('jsonwebtoken');
 const { body, validationResult } = require('express-validator');
 const prisma = require('../lib/prisma');
 const auth = require('../middleware/auth');
-const { normalizeCode } = require('../lib/invites');
 
 const router = express.Router();
-
-// @route   POST /api/auth/verify-invite
-// @desc    Confere se um código de convite existe e ainda não foi usado
-// @access  Public
-router.post('/verify-invite', async (req, res) => {
-  const code = normalizeCode(req.body?.code);
-
-  if (!code) {
-    return res.status(400).json({ valid: false, message: 'Código inválido.' });
-  }
-
-  try {
-    const invite = await prisma.inviteCode.findUnique({
-      where: { code },
-      select: { usedAt: true }
-    });
-
-    if (!invite) {
-      return res.status(400).json({ valid: false, message: 'Código de convite não encontrado.' });
-    }
-
-    // A disponibilidade é decidida por `usedAt`, não por `usedById`. Se a conta
-    // criada pelo convite for apagada depois, o vínculo com o usuário some, mas
-    // a data fica — e o código continua queimado, como deve ser.
-    if (invite.usedAt) {
-      return res.status(400).json({ valid: false, message: 'Este convite já foi utilizado.' });
-    }
-
-    // Só confirma. O código é realmente consumido no cadastro — entre uma coisa
-    // e outra alguém pode usá-lo, e é lá que isso é tratado.
-    // Devolve a forma canônica para a tela exibir o código formatado, em vez
-    // do que a pessoa digitou.
-    res.json({ valid: true, code, message: 'Código válido! Faça seu cadastro.' });
-  } catch (error) {
-    console.error('Verify invite error:', error);
-    res.status(500).json({ valid: false, message: 'Erro ao verificar o convite.' });
-  }
-});
 
 // @route   POST /api/auth/register
 // @desc    Register user
@@ -53,8 +14,7 @@ router.post('/register', [
   body('name', 'Name is required').not().isEmpty(),
   body('username', 'Username is required').not().isEmpty(),
   body('email', 'Please include a valid email').isEmail(),
-  body('password', 'Please enter a password with 6 or more characters').isLength({ min: 6 }),
-  body('inviteCode', 'O código de convite é obrigatório').not().isEmpty()
+  body('password', 'Please enter a password with 6 or more characters').isLength({ min: 6 })
 ], async (req, res) => {
   const errors = validationResult(req);
   if (!errors.isEmpty()) {
@@ -62,11 +22,6 @@ router.post('/register', [
   }
 
   const { name, username, email, password } = req.body;
-  const inviteCode = normalizeCode(req.body.inviteCode);
-
-  if (!inviteCode) {
-    return res.status(400).json({ message: 'Código de convite inválido.' });
-  }
 
   try {
     // Check if user already exists
@@ -89,55 +44,27 @@ router.post('/register', [
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(password, salt);
 
-    // Criar a conta e consumir o convite na MESMA transação.
-    //
-    // Se fossem dois passos soltos, dois cadastros simultâneos com o mesmo
-    // código poderiam checar "não usado" ao mesmo tempo e ambos passar. Aqui o
-    // `updateMany` com `usedAt: null` só afeta uma linha: quem perder a
-    // corrida recebe count 0, lança, e a criação da conta é desfeita junto.
-    let user;
-    try {
-      user = await prisma.$transaction(async (tx) => {
-        const created = await tx.user.create({
-          data: {
-            name,
-            username,
-            email,
-            password: hashedPassword
-          },
-          select: {
-            id: true,
-            name: true,
-            username: true,
-            email: true,
-            avatar: true,
-            theme: true,
-            bio: true,
-            xp: true,
-            role: true,
-            createdAt: true
-          }
-        });
-
-        const claimed = await tx.inviteCode.updateMany({
-          where: { code: inviteCode, usedAt: null },
-          data: { usedById: created.id, usedAt: new Date() }
-        });
-
-        if (claimed.count === 0) {
-          throw new Error('INVITE_UNAVAILABLE');
-        }
-
-        return created;
-      });
-    } catch (error) {
-      if (error.message === 'INVITE_UNAVAILABLE') {
-        return res.status(400).json({
-          message: 'Este convite não existe ou já foi utilizado.'
-        });
+    // Cadastro aberto: qualquer pessoa pode criar conta, sem código de convite.
+    const user = await prisma.user.create({
+      data: {
+        name,
+        username,
+        email,
+        password: hashedPassword
+      },
+      select: {
+        id: true,
+        name: true,
+        username: true,
+        email: true,
+        avatar: true,
+        theme: true,
+        bio: true,
+        xp: true,
+        role: true,
+        createdAt: true
       }
-      throw error;
-    }
+    });
 
     // Create JWT token
     const payload = {

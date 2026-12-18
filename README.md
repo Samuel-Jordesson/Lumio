@@ -1,6 +1,47 @@
 # Lumio
 
-Rede social privada, fechada por convite. Reúne feed de publicações, mensagens privadas, salas de chat público e chamadas de voz e vídeo em um só lugar.
+Rede social com cadastro aberto. Reúne feed de publicações, mensagens privadas, salas de chat público e chamadas de voz e vídeo em um só lugar.
+
+---
+
+## Como rodar o sistema
+
+Resumo rápido para rodar o Lumio no seu computador. O passo a passo completo está em **Instalação para desenvolvimento**, mais abaixo.
+
+Você precisa de **Node.js 18+** e **PostgreSQL 14+** instalados.
+
+```bash
+# 1. Baixar e instalar as dependências
+git clone https://github.com/Samuel-Jordesson/Lumio.git
+cd Lumio
+npm run install:all
+
+# 2. Criar o banco de dados
+sudo -u postgres createdb lumio
+
+# 3. Configurar o backend (troque usuario e senha pelos do seu PostgreSQL)
+cd backend
+cat > .env <<EOF
+DATABASE_URL="postgresql://usuario:senha@localhost:5432/lumio"
+JWT_SECRET="$(node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")"
+PORT=5000
+NODE_ENV=development
+EOF
+
+# 4. Preparar as tabelas do banco
+npx prisma generate
+npx prisma migrate deploy
+cd ..
+
+# 5. Ligar o sistema (backend e frontend juntos)
+npm run dev
+```
+
+Depois abra **http://localhost:3000** no navegador e clique em **Criar conta**. O backend roda em http://localhost:5000.
+
+Se o arquivo `frontend/.env` tiver `VITE_API_URL` apontando para um servidor online, troque para `VITE_API_URL=http://localhost:5000`. Senão, o frontend local vai usar o servidor de produção.
+
+Para parar, aperte `Ctrl + C` no terminal.
 
 ---
 
@@ -22,19 +63,15 @@ As chamadas de voz e vídeo usam **WebRTC**. O servidor só apresenta os partici
 
 ## Como criar uma conta
 
-O Lumio é **fechado por convite**. Não existe cadastro aberto: para criar uma conta é preciso ter um código gerado por um administrador.
+O cadastro é **aberto**: qualquer pessoa pode criar uma conta.
 
 1. Abra o Lumio e clique em **Criar conta** (ou vá direto para `/register`).
-2. Digite o **código de convite** que você recebeu, no formato `XXXX-XXXX-XXXX`. Pode colar com ou sem hífen, em maiúscula ou minúscula.
-3. Clique em **Verificar código**. Se estiver certo, aparece *"Código válido! Faça seu cadastro."* e o formulário se abre.
-4. Preencha:
+2. Preencha:
    - **Nome** — como as pessoas vão te ver.
    - **Usuário** — seu identificador único, usado no endereço do seu perfil. Não pode repetir o de outra pessoa.
    - **Email** — precisa ser um email válido e ainda não cadastrado.
    - **Senha** — mínimo de **6 caracteres**.
-5. Clique em cadastrar. Você já entra logado, sem etapa de confirmação por email.
-
-Cada código serve para **uma única conta**. Depois de usado ele não funciona mais, nem se a conta criada por ele for apagada depois.
+3. Clique em **Criar conta**. Você já entra logado, sem etapa de confirmação por email.
 
 Para entrar depois, use `/login` com email e senha. A sessão fica salva no navegador, então você não precisa logar toda vez.
 
@@ -44,7 +81,7 @@ Para entrar depois, use `/login` com email e senha. A sessão fica salva no nave
 
 ### Criar o primeiro administrador
 
-Como o cadastro exige convite, a primeira conta de admin precisa ser criada por fora — é ela que gera o primeiro convite:
+A conta de administrador é criada pela linha de comando:
 
 ```bash
 cd backend
@@ -73,8 +110,6 @@ Ao entrar, aparecem duas abas a mais no menu lateral, sob o título **Administra
 | Apagar usuário | Remove a conta e tudo que é dela. Não dá para desfazer. |
 
 Além disso, só administradores criam e apagam salas do chat geral.
-
-**Convites** — o botão **Convidar** gera um código novo. A lista tem duas abas, *Disponíveis* e *Utilizados*; nos utilizados aparece quem entrou com cada código e quando. Um código ainda não usado pode ser copiado ou cancelado.
 
 O administrador também pode **apagar publicações de qualquer pessoa**: no feed, o ícone de lixeira aparece no canto dos posts alheios.
 
@@ -305,17 +340,17 @@ npx prisma migrate deploy
 npm run dev
 ```
 
+- Frontend: http://localhost:3000
+- Backend: http://localhost:5000
+
 ### 6. Criar o administrador
 
-Sem isso não é possível criar nenhuma conta, já que o cadastro exige convite:
+Para ter acesso ao painel de administração, crie um admin:
 
 ```bash
 cd backend
 npm run create-admin -- admin@lumio.dev umaSenhaBoa admin "Administrador"
 ```
-
-- Frontend: http://localhost:3000
-- Backend: http://localhost:5000
 
 ### Testes
 
@@ -343,7 +378,6 @@ cd frontend && npm run build    # build de produção
 | `stickers` | figurinhas |
 | `notifications` | notificações |
 | `conversation_participants` | quem participa de cada conversa |
-| `invite_codes` | convites gerados, usados e disponíveis |
 | `blocks` | bloqueios entre pessoas |
 | `hashtags` | assuntos marcados com # |
 | `post_hashtags` | ligação entre publicações e assuntos |
@@ -354,8 +388,7 @@ cd frontend && npm run build    # build de produção
 
 ### Autenticação
 
-- `POST /api/auth/verify-invite` — conferir um código de convite
-- `POST /api/auth/register` — criar conta (exige convite)
+- `POST /api/auth/register` — criar conta (cadastro aberto)
 - `POST /api/auth/login` — entrar
 - `GET /api/auth/me` — dados de quem está logado
 
@@ -399,9 +432,6 @@ Todas exigem uma conta com papel de administrador.
 - `GET /api/admin/users` — listar contas
 - `PATCH /api/admin/users/:id` — mudar cargo, bloqueio ou permissão de mensagem
 - `DELETE /api/admin/users/:id` — apagar conta
-- `GET /api/admin/invites` — listar convites
-- `POST /api/admin/invites` — gerar convite
-- `DELETE /api/admin/invites/:id` — cancelar convite não usado
 - `DELETE /api/admin/posts/:id` — apagar publicação de qualquer pessoa
 
 ### Outros
@@ -416,7 +446,6 @@ O feed usa paginação por cursor, e não por número de página: cada resposta 
 
 ## Segurança
 
-- Cadastro fechado por convite, com código gerado por CSPRNG. O código é consumido na mesma transação que cria a conta, então dois cadastros simultâneos com o mesmo código não passam os dois.
 - Cargo e bloqueios lidos do banco a cada requisição, nunca do token.
 - Senhas guardadas como hash bcrypt, nunca em texto puro.
 - Autenticação por JWT.

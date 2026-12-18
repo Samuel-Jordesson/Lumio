@@ -19,7 +19,6 @@ import Profile from './pages/Profile'
 import Messages from './pages/Messages'
 import Explore from './pages/Explore'
 import AdminUsers from './pages/AdminUsers'
-import AdminInvites from './pages/AdminInvites'
 import ErrorBoundary from './components/ErrorBoundary'
 
 function App() {
@@ -44,7 +43,6 @@ function App() {
               <Route path="settings" element={<Settings />} />
               <Route path="explore" element={<Explore />} />
               <Route path="admin/usuarios" element={<AdminRoute><AdminUsers /></AdminRoute>} />
-              <Route path="admin/convites" element={<AdminRoute><AdminInvites /></AdminRoute>} />
             </Route>
           </Routes>
           

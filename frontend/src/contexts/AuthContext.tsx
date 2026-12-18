@@ -36,7 +36,6 @@ interface RegisterData {
   email: string
   password: string
   name: string
-  inviteCode: string
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
