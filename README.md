@@ -454,8 +454,20 @@ O feed usa paginação por cursor, e não por número de página: cada resposta 
 
 ## Deploy
 
-- **Backend**: Railway, com MySQL. Configure `DATABASE_URL`, `JWT_SECRET` e `NODE_ENV=production`.
-- **Frontend**: Vercel, com a pasta raiz apontando para `frontend` e a variável `VITE_API_URL` com o endereço do backend.
+O Lumio inteiro (site e backend) roda **num único projeto na Vercel**, usando o MySQL remoto. A configuração está no [vercel.json](vercel.json) da raiz: o site é gerado em `frontend/dist` e o backend roda como função da Vercel em [api/index.js](api/index.js), respondendo em `/api` e `/media` no mesmo endereço do site.
+
+Na Vercel:
+
+1. **Settings → General → Root Directory:** deixe vazio (a raiz do repositório). Em *Framework Preset*, escolha **Other**.
+2. **Settings → Environment Variables:** crie `DATABASE_URL` (o endereço do MySQL), `JWT_SECRET` (mínimo 32 caracteres) e `NODE_ENV=production`. Apague a `VITE_API_URL`, se existir.
+3. Faça um novo deploy. A cada deploy, as tabelas do banco são atualizadas sozinhas.
+
+Limites da versão na Vercel:
+
+- **Sem tempo real:** a Vercel não mantém conexões abertas (Socket.io). Mensagens, chat geral e notificações se atualizam sozinhos a cada poucos segundos, e **chamadas de voz e vídeo ficam desativadas**.
+- **Arquivos de até 4,5 MB por envio:** a Vercel recusa envios maiores que isso.
+
+Rodando com `npm run dev` (no computador ou num servidor comum, como o Railway), o tempo real e as chamadas continuam funcionando normalmente.
 
 Um ponto a resolver antes de usar em produção para valer:
 

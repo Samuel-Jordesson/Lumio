@@ -10,7 +10,7 @@ export interface MediaItem {
 
 // Os anexos ficam em disco no backend e são servidos por URL, então precisam do
 // host da API na frente (o frontend roda em outra origem).
-const API_ORIGIN = import.meta.env.VITE_API_URL || 'http://localhost:5000'
+import { API_ORIGIN } from '../config'
 
 export const mediaUrl = (url: string) =>
   url.startsWith('http') || url.startsWith('data:') ? url : `${API_ORIGIN}${url}`

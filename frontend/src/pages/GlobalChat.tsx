@@ -10,6 +10,7 @@ import MediaViewer from '../components/MediaViewer'
 import MediaAttachment, { MediaItem } from '../components/MediaAttachment'
 import ChatRoomList, { ChatRoom } from '../components/ChatRoomList'
 import { useVoiceRoom } from '../contexts/VoiceRoomContext'
+import { REALTIME_ENABLED, POLL_MS } from '../config'
 import { Volume2, Video as VideoIcon } from 'lucide-react'
 import RichText from '../components/RichText'
 import SharedPostCard, { SharedPost } from '../components/SharedPostCard'
@@ -82,6 +83,27 @@ const GlobalChat = () => {
 
     load()
     return () => { active = false }
+  }, [room])
+
+  // Sem tempo real (Vercel): busca as mensagens mais recentes de tempos em
+  // tempos e acrescenta só as que ainda não estão na tela.
+  useEffect(() => {
+    if (REALTIME_ENABLED || !room || room.type === 'voice') return
+
+    const timer = setInterval(async () => {
+      try {
+        const { data } = await api.get(`/global-chat/rooms/${room.id}/messages`)
+        setMessages((prev) => {
+          const known = new Set(prev.map((item) => item.id))
+          const fresh = (data.messages as GlobalMessage[]).filter((item) => !known.has(item.id))
+          return fresh.length ? [...prev, ...fresh] : prev
+        })
+      } catch {
+        // Tenta de novo na próxima volta.
+      }
+    }, POLL_MS)
+
+    return () => clearInterval(timer)
   }, [room])
 
   // Entra na sala e escuta as mensagens dos outros.
@@ -199,7 +221,11 @@ const GlobalChat = () => {
             </p>
           </div>
 
-          {inVoiceCall && activeVoiceRoom === room.id ? (
+          {!REALTIME_ENABLED ? (
+            <p className="text-body-sm text-gray-500 dark:text-gray-400">
+              Chamadas não estão disponíveis nesta versão do Lumio.
+            </p>
+          ) : inVoiceCall && activeVoiceRoom === room.id ? (
             <p className="text-body-sm text-gray-500 dark:text-gray-400">
               Você já está nesta chamada.
             </p>

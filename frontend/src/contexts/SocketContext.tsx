@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useState } from 'react'
 import { io, Socket } from 'socket.io-client'
 import { useAuth } from './AuthContext'
 import { useNotifications } from '../hooks/useNotifications'
+import { API_ORIGIN, REALTIME_ENABLED } from '../config'
 
 interface SocketContextType {
   socket: Socket | null
@@ -25,9 +26,9 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const { sendNotification } = useNotifications()
 
   useEffect(() => {
-    if (isAuthenticated && user) {
-      // Configuração para desenvolvimento e produção
-      const socketURL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
+    // Sem tempo real (Vercel), o socket fica null e as telas buscam novidades sozinhas.
+    if (REALTIME_ENABLED && isAuthenticated && user) {
+      const socketURL = API_ORIGIN || window.location.origin
       
       const newSocket = io(socketURL, {
         auth: {

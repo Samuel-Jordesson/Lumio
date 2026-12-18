@@ -107,7 +107,7 @@ router.post('/', auth, mediaUpload('media', 10), [
 
     // Publicar rende XP. Vale pela mídia mais "cara" do post, e nunca derruba
     // a resposta se falhar.
-    const { io } = require('../server');
+    const io = require('../lib/realtime').getIO();
     const progress = await awardXp(req.user.id, postXp(saved), io);
 
     res.json({

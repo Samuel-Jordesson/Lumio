@@ -10,7 +10,10 @@ const crypto = require('crypto');
 // O servidor devolve cada arquivo em /media/<id> e aceita pedidos parciais
 // (Range), para vídeos tocarem e avançarem sem baixar tudo antes.
 
-const UPLOAD_ROOT = path.join(__dirname, '../../uploads');
+// Na Vercel só /tmp aceita gravação; lá o arquivo fica só o tempo de ir pro banco.
+const UPLOAD_ROOT = process.env.VERCEL
+  ? path.join(require('os').tmpdir(), 'lumio-uploads')
+  : path.join(__dirname, '../../uploads');
 const PUBLIC_PREFIX = '/uploads';
 
 // Extensão a partir do mimetype, para o arquivo salvo não ficar sem sufixo

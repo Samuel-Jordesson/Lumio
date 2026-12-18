@@ -290,13 +290,13 @@ router.post('/rooms/:roomId/messages', auth, requireCanMessage, mediaUpload('med
     await awardXp(
       req.user.id,
       messageXp({ content, mediaKind: media ? JSON.parse(media).kind : null, isSticker }),
-      require('../server').io
+      require('../lib/realtime').getIO()
     );
 
     // Entrega em tempo real para todos na sala, menos quem enviou — o remetente
     // já insere a mensagem localmente ao receber esta resposta.
     try {
-      const { io } = require('../server');
+      const io = require('../lib/realtime').getIO();
       if (io) {
         io.to(socketRoom(roomId)).except(`user:${req.user.id}`).emit('global-message', payload);
       }

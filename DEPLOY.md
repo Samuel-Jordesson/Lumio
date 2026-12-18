@@ -1,5 +1,9 @@
 # Deploy
 
+> **Vercel (projeto único):** veja a seção *Deploy* do README. Site e backend
+> rodam juntos na Vercel, sem tempo real e sem chamadas. O guia abaixo é para
+> rodar o backend num servidor comum (Railway), com tempo real.
+
 Stack em produção: **backend no Railway**, **frontend na Vercel**, **MySQL** (Railway ou outro MySQL remoto).
 
 Este arquivo substitui `deploy.md`, `DEPLOY_RAPIDO.md`, `DEPLOY_RENDER.md` e

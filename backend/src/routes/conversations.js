@@ -420,12 +420,12 @@ router.post('/:id/messages', auth, requireCanMessage, mediaUpload('media', 1), [
     await awardXp(
       req.user.id,
       messageXp({ content, mediaKind: media ? JSON.parse(media).kind : null, isSticker }),
-      require('../server').io
+      require('../lib/realtime').getIO()
     );
 
     // Emit via socket para todos na conversa
     try {
-      const { io } = require('../server');
+      const io = require('../lib/realtime').getIO();
       if (io) {
         // Emite para todos na sala da conversa
         io.to(id).emit('new-message', {

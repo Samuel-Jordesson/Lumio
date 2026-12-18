@@ -1,7 +1,9 @@
 import axios from 'axios'
 
 // Configuração da API para desenvolvimento e produção
-const baseURL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
+import { API_ORIGIN } from '../config'
+
+const baseURL = API_ORIGIN
 
 export const api = axios.create({
   baseURL: `${baseURL}/api`,

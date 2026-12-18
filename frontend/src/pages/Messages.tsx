@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from 'react-query'
 import { useSocket } from '../contexts/SocketContext'
 import { useAuth } from '../contexts/AuthContext'
 import { api } from '../services/api'
+import { REALTIME_ENABLED, POLL_MS } from '../config'
 import { Search, MoreVertical, ArrowLeft, MessageCircle, Phone, Video, Eraser, Trash2, Ban, ShieldOff } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
@@ -86,7 +87,9 @@ const Messages = () => {
     async () => {
       const response = await api.get('/conversations')
       return response.data
-    }
+    },
+    // Sem tempo real (Vercel), a lista se atualiza sozinha de tempos em tempos.
+    { refetchInterval: REALTIME_ENABLED ? false : POLL_MS * 2 }
   )
 
   const activeConversation = conversations?.find((c) => c.id === selectedConversation)
@@ -194,8 +197,15 @@ const Messages = () => {
     },
     {
       enabled: !!selectedConversation,
+      // Sem tempo real (Vercel), busca as mensagens novas de tempos em tempos.
+      refetchInterval: REALTIME_ENABLED ? false : POLL_MS,
       onSuccess: (data) => {
-        setMessages(data)
+        // Só troca a lista se algo mudou, para não rolar a tela à toa.
+        setMessages((prev) =>
+          prev.length === data.length && prev[prev.length - 1]?.id === data[data.length - 1]?.id
+            ? prev
+            : data
+        )
       }
     }
   )
@@ -467,7 +477,9 @@ const Messages = () => {
                   </Link>
                 </div>
                 <div className="flex items-center gap-1">
-                  {/* Chamadas: desabilitadas enquanto já existe uma em curso. */}
+                  {/* Chamadas: desabilitadas enquanto já existe uma em curso.
+                      Sem tempo real (Vercel) não há chamadas, então os botões somem. */}
+                  {REALTIME_ENABLED && (<>
                   <button
                     onClick={() => {
                       const other = conversations?.find(c => c.id === selectedConversation)?.user
@@ -492,6 +504,7 @@ const Messages = () => {
                   >
                     <Video className="w-5 h-5" />
                   </button>
+                  </>)}
                   <div className="relative" ref={menuRef}>
                     <button
                       onClick={() => setMenuOpen((open) => !open)}
