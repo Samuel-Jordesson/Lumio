@@ -1,5 +1,5 @@
 {
-  "installCommand": "npm install && npm --prefix ../backend install",
+  "installCommand": "npm install --include=dev && npm --prefix ../backend install --include=dev",
   "buildCommand": "npm --prefix ../backend run build && npm --prefix ../backend run db:deploy && VITE_API_URL= VITE_REALTIME=false npm run build",
   "outputDirectory": "dist",
   "framework": null,
