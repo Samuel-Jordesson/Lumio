@@ -28,14 +28,13 @@ PORT=5000
 NODE_ENV=development
 EOF
 
-# 4. Preparar as tabelas do banco
-npx prisma generate
-npx prisma migrate deploy
 cd ..
 
-# 5. Ligar o sistema (backend e frontend juntos)
+# 4. Ligar tudo com um comando só
 npm run dev
 ```
+
+O `npm run dev` faz tudo de uma vez: prepara as tabelas do banco (`prisma migrate deploy` e `prisma generate`) e depois liga o backend e o frontend juntos, no mesmo terminal. O PostgreSQL precisa estar ligado; no Linux, se não estiver, rode `sudo systemctl start postgresql`.
 
 Depois abra **http://localhost:3000** no navegador e clique em **Criar conta**. O backend roda em http://localhost:5000.
 

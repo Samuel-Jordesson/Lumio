@@ -3,6 +3,8 @@
   "version": "1.0.0",
   "description": "Lumio - rede social privada",
   "scripts": {
+    "predev": "npm run db:prepare",
+    "db:prepare": "cd backend && npx prisma migrate deploy && npx prisma generate",
     "dev": "concurrently \"npm run dev:backend\" \"npm run dev:frontend\"",
     "dev:frontend": "cd frontend && npm run dev",
     "dev:backend": "cd backend && npm run dev",
