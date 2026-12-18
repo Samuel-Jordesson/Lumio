@@ -10,6 +10,7 @@ import toast from 'react-hot-toast'
 import ConfirmDialog from '../components/ConfirmDialog'
 import useIsMobile from '../hooks/useIsMobile'
 import Avatar from '../components/Avatar'
+import { getImageUrl } from '../utils/imageUtils'
 import LevelBadge from '../components/LevelBadge'
 import { levelFromXp } from '../lib/levels'
 
@@ -184,7 +185,7 @@ const Profile = () => {
       {/* Capa */}
       <div className="h-40 w-full bg-gray-100 dark:bg-gray-800">
         {profile.coverImage && (
-          <img src={profile.coverImage} alt="Capa do perfil" className="w-full h-full object-cover" />
+          <img src={getImageUrl(profile.coverImage)} alt="Capa do perfil" className="w-full h-full object-cover" />
         )}
       </div>
 

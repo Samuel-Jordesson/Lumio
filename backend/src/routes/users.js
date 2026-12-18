@@ -1,6 +1,7 @@
 const express = require('express');
 const { body, validationResult } = require('express-validator');
 const prisma = require('../lib/prisma');
+const storage = require('../lib/storage');
 const auth = require('../middleware/auth');
 const { isBlockedBetween } = require('../lib/blocks');
 const upload = require('../middleware/upload');
@@ -52,10 +53,9 @@ router.get('/search', auth, async (req, res) => {
     const users = await prisma.user.findMany({
       where: {
         OR: [
-          // mode: 'insensitive' é necessário no Postgres — sem ele, procurar
-          // "ana" não encontra "Ana".
-          { name: { contains: q, mode: 'insensitive' } },
-          { username: { contains: q, mode: 'insensitive' } }
+          // No MySQL a comparação já ignora maiúsculas: "ana" encontra "Ana".
+          { name: { contains: q } },
+          { username: { contains: q } }
         ],
         NOT: { id: req.user.id }
       },
@@ -327,17 +327,26 @@ router.put('/profile', auth, upload.fields([
     }
 
     // upload.fields agrupa por campo, então req.files.avatar é um array.
-    const toDataUrl = (file) => `data:${file.mimetype};base64,${file.buffer.toString('base64')}`;
+    // A foto e a capa são guardadas no banco (tabela `media`); o usuário fica
+    // só com o endereço /media/<id>.
+    const previous = await prisma.user.findUnique({
+      where: { id: req.user.id },
+      select: { avatar: true, coverImage: true }
+    });
+    const replaced = [];
 
     if (req.files?.avatar?.[0]) {
-      updateData.avatar = toDataUrl(req.files.avatar[0]);
+      updateData.avatar = (await storage.save(req.files.avatar[0])).url;
+      replaced.push(previous?.avatar);
     }
     if (req.files?.coverImage?.[0]) {
-      updateData.coverImage = toDataUrl(req.files.coverImage[0]);
+      updateData.coverImage = (await storage.save(req.files.coverImage[0])).url;
+      replaced.push(previous?.coverImage);
     }
     // Permite remover a capa mandando removeCover=true.
     if (req.body.removeCover === 'true') {
       updateData.coverImage = null;
+      replaced.push(previous?.coverImage);
     }
 
     const user = await prisma.user.update({
@@ -345,6 +354,9 @@ router.put('/profile', auth, upload.fields([
       data: updateData,
       select: { id: true, name: true, username: true, email: true, avatar: true, coverImage: true, bio: true, website: true, theme: true, createdAt: true }
     });
+
+    // Apaga do banco a foto ou capa que foi trocada.
+    await Promise.all(replaced.map((url) => storage.remove(url)));
 
     const [followersCount, followingCount, postsCount] = await Promise.all([
       prisma.follow.count({ where: { followingId: user.id } }),

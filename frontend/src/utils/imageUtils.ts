@@ -1,7 +1,7 @@
 /**
  * Processa URLs de imagem para compatibilidade com diferentes formatos
  * - Base64: data:image/jpeg;base64,XXX (formato novo - Render)
- * - URL relativa: /uploads/filename.jpg (formato antigo - precisa do backend)
+ * - URL relativa: /media/<id> (arquivo guardado no banco) ou /uploads/... (antigo)
  * - URL absoluta: https://... (já processada)
  */
 export const getImageUrl = (imagePath: string | undefined | null, backendUrl?: string): string => {
@@ -18,7 +18,7 @@ export const getImageUrl = (imagePath: string | undefined | null, backendUrl?: s
   }
   
   // Se é um caminho relativo (formato antigo), constrói a URL completa
-  if (imagePath.startsWith('/uploads/')) {
+  if (imagePath.startsWith('/uploads/') || imagePath.startsWith('/media/')) {
     const baseUrl = backendUrl || import.meta.env.VITE_API_URL || 'http://localhost:5000'
     return `${baseUrl}${imagePath}`
   }

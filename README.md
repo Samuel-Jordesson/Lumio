@@ -8,7 +8,7 @@ Rede social com cadastro aberto. Reúne feed de publicações, mensagens privada
 
 Resumo rápido para rodar o Lumio no seu computador. O passo a passo completo está em **Instalação para desenvolvimento**, mais abaixo.
 
-Você precisa de **Node.js 18+** e **PostgreSQL 14+** instalados.
+Você precisa de **Node.js 18+** e de um banco **MySQL 8+** (pode ser no seu computador ou um MySQL remoto).
 
 ```bash
 # 1. Baixar e instalar as dependências
@@ -16,13 +16,10 @@ git clone https://github.com/Samuel-Jordesson/Lumio.git
 cd Lumio
 npm run install:all
 
-# 2. Criar o banco de dados
-sudo -u postgres createdb lumio
-
-# 3. Configurar o backend (troque usuario e senha pelos do seu PostgreSQL)
+# 2. Configurar o backend (troque usuario, senha, servidor e banco pelos do seu MySQL)
 cd backend
 cat > .env <<EOF
-DATABASE_URL="postgresql://usuario:senha@localhost:5432/lumio"
+DATABASE_URL="mysql://usuario:senha@servidor:3306/lumio"
 JWT_SECRET="$(node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")"
 PORT=5000
 NODE_ENV=development
@@ -30,11 +27,11 @@ EOF
 
 cd ..
 
-# 4. Ligar tudo com um comando só
+# 3. Ligar tudo com um comando só
 npm run dev
 ```
 
-O `npm run dev` faz tudo de uma vez: prepara as tabelas do banco (`prisma migrate deploy` e `prisma generate`) e depois liga o backend e o frontend juntos, no mesmo terminal. O PostgreSQL precisa estar ligado; no Linux, se não estiver, rode `sudo systemctl start postgresql`.
+O `npm run dev` faz tudo de uma vez: prepara as tabelas do banco (`prisma migrate deploy` e `prisma generate`) e depois liga o backend e o frontend juntos, no mesmo terminal. Na primeira vez, ele cria sozinho todas as tabelas no MySQL. O banco (`lumio`, no exemplo) precisa já existir e o usuário precisa ter permissão para criar tabelas nele.
 
 Depois abra **http://localhost:3000** no navegador e clique em **Criar conta**. O backend roda em http://localhost:5000.
 
@@ -49,7 +46,7 @@ Para parar, aperte `Ctrl + C` no terminal.
 O Lumio é dividido em duas partes que rodam separadas:
 
 - **Frontend** (pasta `frontend`) — o site em si, o que você vê no navegador. Feito em React.
-- **Backend** (pasta `backend`) — o servidor que guarda os dados, verifica quem é você e entrega as mensagens. Feito em Node.js, com banco PostgreSQL.
+- **Backend** (pasta `backend`) — o servidor que guarda os dados, verifica quem é você e entrega as mensagens. Feito em Node.js, com banco MySQL. As imagens, vídeos e arquivos enviados também ficam guardados no banco.
 
 As duas conversam de dois jeitos ao mesmo tempo:
 
@@ -261,9 +258,9 @@ Transmitir a tela é a única função que não funciona no celular, porque prat
 
 ## Limites de arquivo
 
-Não há limite por tipo, e o tamanho aceito não aparece na interface. O teto técnico é de **10 GB** por arquivo — existe só para que uma requisição maliciosa não encha o disco do servidor.
+Cada arquivo pode ter até **50 MB**. Todos os arquivos (fotos de perfil, capas, imagens e vídeos dos posts, anexos e figurinhas) são guardados dentro do banco MySQL, na tabela `media`, e aparecem na página pelo endereço `/media/<id>`.
 
-Isso é possível porque o arquivo é gravado em disco enquanto chega, em vez de acumular na memória: em nenhum momento o conteúdo inteiro fica na RAM.
+Para aceitar arquivos maiores, defina `MEDIA_MAX_MB` no `backend/.env` e aumente também o `max_allowed_packet` do servidor MySQL, que limita o tamanho de cada envio ao banco.
 
 Formatos aceitos: JPEG, PNG, GIF e WebP; MP4, WebM e MOV; MP3, WAV, OGG e WebM; PDF, ZIP, TXT, CSV, Word e Excel.
 
@@ -275,7 +272,7 @@ A lista é fechada de propósito. SVG ficou de fora porque é XML e pode conter 
 
 **Frontend:** React 18 com TypeScript, Vite, React Router, Tailwind CSS, React Query, React Hook Form, Lucide React, Socket.io Client.
 
-**Backend:** Node.js com Express, Prisma como ORM, PostgreSQL, JWT para autenticação, bcryptjs para senhas, Multer para upload, Socket.io para tempo real.
+**Backend:** Node.js com Express, Prisma como ORM, MySQL, JWT para autenticação, bcryptjs para senhas, Multer para upload, Socket.io para tempo real.
 
 ---
 
@@ -284,7 +281,7 @@ A lista é fechada de propósito. SVG ficou de fora porque é XML e pode conter 
 ### Pré-requisitos
 
 - Node.js 18 ou superior
-- PostgreSQL 14 ou superior, rodando localmente
+- MySQL 8 ou superior (local ou remoto)
 
 ### 1. Clonar e instalar
 
@@ -296,9 +293,7 @@ npm run install:all
 
 ### 2. Criar o banco
 
-```bash
-sudo -u postgres createdb lumio
-```
+Crie um banco vazio no seu MySQL (por exemplo `lumio`). As tabelas são criadas pelo próprio sistema.
 
 ### 3. Configurar o backend
 
@@ -308,14 +303,14 @@ Crie o arquivo `backend/.env`:
 cd backend
 
 cat > .env <<EOF
-DATABASE_URL="postgresql://usuario:senha@localhost:5432/lumio"
+DATABASE_URL="mysql://usuario:senha@servidor:3306/lumio"
 JWT_SECRET="$(node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")"
 PORT=5000
 NODE_ENV=development
 EOF
 ```
 
-Ajuste `usuario` e `senha` para os do seu PostgreSQL.
+Ajuste `usuario`, `senha`, `servidor` e o nome do banco para os do seu MySQL. Se a senha tiver caracteres especiais (`@`, `#`, `/`...), escreva-os codificados (por exemplo `@` vira `%40`).
 
 O servidor recusa iniciar se `DATABASE_URL` ou `JWT_SECRET` estiverem faltando, ou se o `JWT_SECRET` ainda for um valor de exemplo. É proposital: falhar no boot é melhor do que descobrir o problema depois, em produção.
 
@@ -459,13 +454,12 @@ O feed usa paginação por cursor, e não por número de página: cada resposta 
 
 ## Deploy
 
-- **Backend**: Railway, com PostgreSQL. Configure `DATABASE_URL`, `JWT_SECRET` e `NODE_ENV=production`.
+- **Backend**: Railway, com MySQL. Configure `DATABASE_URL`, `JWT_SECRET` e `NODE_ENV=production`.
 - **Frontend**: Vercel, com a pasta raiz apontando para `frontend` e a variável `VITE_API_URL` com o endereço do backend.
 
-Dois pontos a resolver antes de usar em produção para valer:
+Um ponto a resolver antes de usar em produção para valer:
 
-1. **Os arquivos enviados ficam em disco local.** No Railway esse disco é temporário e se perde a cada deploy. Antes de abrir ao público, migre para um armazenamento externo (S3, R2 ou Cloudinary) ou configure um volume persistente.
-2. **As chamadas usam apenas servidores STUN.** Em redes mais fechadas, como de empresas e algumas operadoras móveis, a conexão direta não se estabelece e a chamada falha. Resolver isso exige um servidor TURN.
+1. **As chamadas usam apenas servidores STUN.** Em redes mais fechadas, como de empresas e algumas operadoras móveis, a conexão direta não se estabelece e a chamada falha. Resolver isso exige um servidor TURN.
 
 ---
 

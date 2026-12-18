@@ -3,17 +3,15 @@ const storage = require('../lib/storage');
 
 // Upload de mídia (imagem, vídeo, áudio e arquivos).
 //
-// Grava em disco enquanto o arquivo chega, em vez de acumular na memória. Foi o
-// que permitiu aceitar arquivos grandes: com `memoryStorage`, um vídeo de vários
-// GB derrubaria o processo por falta de RAM antes de chegar ao fim.
-//
-// O multer escreve direto na pasta definitiva, então `lib/storage` não precisa
-// copiar nada depois — só descrever o arquivo.
-const GB = 1024 * 1024 * 1024;
+// O multer grava o arquivo num lugar temporário enquanto ele chega, e depois
+// `lib/storage` guarda os bytes no banco e apaga o temporário.
 
-// Teto alto, mas não ausente: sem nenhum limite, uma requisição maliciosa
-// escreveria até encher o disco do servidor.
-const MAX_BYTES = 10 * GB;
+// Os arquivos são guardados dentro do MySQL, e o MySQL limita o tamanho de cada
+// envio (max_allowed_packet). Por isso o teto é baixo: 50 MB por padrão, ou o
+// valor de MEDIA_MAX_MB. Subir esse valor exige subir max_allowed_packet no
+// servidor MySQL também.
+const MB = 1024 * 1024;
+const MAX_BYTES = (Number(process.env.MEDIA_MAX_MB) || 50) * MB;
 
 const ALLOWED_FILE_TYPES = new Set([
   'application/pdf',
@@ -55,7 +53,7 @@ const fileFilter = (req, file, cb) => {
   cb(new Error(`Tipo de arquivo não suportado: ${file.mimetype}`), false);
 };
 
-const humanSize = (bytes) => `${Math.round(bytes / GB)}GB`;
+const humanSize = (bytes) => `${Math.round(bytes / MB)}MB`;
 
 // Grava direto na pasta definitiva (uploads/AAAA-MM), com nome aleatório vindo
 // do mimetype — nunca do nome enviado pelo cliente.

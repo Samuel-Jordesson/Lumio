@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form'
 import toast from 'react-hot-toast'
 import { useAuth } from '../contexts/AuthContext'
 import { useQueryClient } from 'react-query'
+import { getImageUrl } from '../utils/imageUtils'
 
 interface EditProfileModalProps {
   currentName: string
@@ -33,7 +34,7 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({ currentName, curren
     }
   })
   const [preview, setPreview] = useState<string | null>(null)
-  const [coverPreview, setCoverPreview] = useState<string | null>(currentCover || null)
+  const [coverPreview, setCoverPreview] = useState<string | null>(currentCover ? getImageUrl(currentCover) : null)
   const [removeCover, setRemoveCover] = useState(false)
 
   const onSubmit = async (data: ProfileForm) => {

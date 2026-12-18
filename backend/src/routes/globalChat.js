@@ -103,7 +103,7 @@ router.get('/rooms', auth, async (req, res) => {
 
     const rooms = await prisma.chatRoom.findMany({
       where: q.length >= 2
-        ? { name: { contains: q, mode: 'insensitive' } }
+        ? { name: { contains: q } }
         : {},
       orderBy: { createdAt: 'asc' },
       select: {
@@ -158,7 +158,7 @@ router.post('/rooms', auth, requireAdmin, [
     // `name` é único no banco; a checagem aqui é só para dar uma mensagem
     // melhor que o erro cru do Prisma.
     const existing = await prisma.chatRoom.findFirst({
-      where: { name: { equals: name, mode: 'insensitive' } },
+      where: { name: { equals: name } },
       select: { id: true }
     });
     if (existing) {

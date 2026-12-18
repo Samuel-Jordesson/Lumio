@@ -1,6 +1,6 @@
 # Deploy
 
-Stack em produção: **backend no Railway**, **frontend na Vercel**, **PostgreSQL no Railway**.
+Stack em produção: **backend no Railway**, **frontend na Vercel**, **MySQL** (Railway ou outro MySQL remoto).
 
 Este arquivo substitui `deploy.md`, `DEPLOY_RAPIDO.md`, `DEPLOY_RENDER.md` e
 `deploy-railway-vercel.md`, que descreviam tentativas em plataformas diferentes e
@@ -8,8 +8,8 @@ tinham instruções conflitantes entre si.
 
 ## 1. Banco (Railway)
 
-Crie um serviço PostgreSQL no projeto. O Railway injeta `DATABASE_URL`
-automaticamente nos outros serviços do mesmo projeto.
+Use um MySQL 8+ (um serviço MySQL do Railway ou qualquer MySQL remoto) e coloque
+o endereço em `DATABASE_URL`, no formato `mysql://usuario:senha@servidor:3306/banco`.
 
 ## 2. Backend (Railway)
 
@@ -61,22 +61,14 @@ cache imutável em `/assets`).
 | --- | --- |
 | `VITE_API_URL` | URL pública do backend no Railway |
 
-## 4. Anexos (importante)
+## 4. Anexos
 
-Imagens, vídeos, áudios e arquivos são gravados em **disco**, em `backend/uploads/`,
-e servidos por `/uploads`. O banco guarda apenas a URL.
+Imagens, vídeos, áudios, figurinhas, fotos de perfil e capas são guardados **no
+próprio MySQL**, na tabela `media`, e servidos por `/media/<id>`. Não depende do
+disco do servidor, então nada se perde a cada deploy.
 
-**No Railway o disco é efêmero**: sem configuração extra, os arquivos enviados
-somem a cada novo deploy (o container é recriado do zero). Duas saídas:
-
-1. **Volume persistente do Railway** — crie um volume montado em
-   `/app/backend/uploads`. É a mudança menor e resolve o problema.
-2. **Storage externo** (S3, R2, Cloudinary) — a troca fica contida em
-   `save` e `remove` de [backend/src/lib/storage.js](backend/src/lib/storage.js);
-   o resto do código só lida com a URL devolvida.
-
-Posts antigos com imagens em Base64 continuam funcionando: o backend devolve os
-dois formatos e o frontend renderiza ambos.
+Cada arquivo pode ter até 50 MB (`MEDIA_MAX_MB` muda isso). O `max_allowed_packet`
+do MySQL precisa ser maior que esse valor.
 
 ## 4.2 Chamadas de voz e vídeo
 
@@ -115,4 +107,4 @@ Para liberar um domínio próprio, use `CORS_ORIGINS` em vez de editar o código
 ## Health check
 
 `GET /api/health` responde `200` com `database: "Connected"`, ou `503` se o
-Postgres estiver fora. É o endpoint usado pelo health check do Railway.
+MySQL estiver fora. É o endpoint usado pelo health check do Railway.

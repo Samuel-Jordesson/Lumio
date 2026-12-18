@@ -96,6 +96,57 @@ app.use('/uploads', express.static(storage.UPLOAD_ROOT, {
   }
 }));
 
+// Arquivos guardados no banco (tabela `media`, ver lib/storage).
+// Devolve os bytes com o tipo certo, para o navegador exibir a imagem ou tocar
+// o vídeo como se fosse um arquivo comum. Aceita Range, para o vídeo poder
+// começar a tocar e ser arrastado sem baixar tudo antes.
+app.get('/media/:id', async (req, res) => {
+  try {
+    const media = await prisma.media.findUnique({ where: { id: req.params.id } });
+    if (!media) return res.status(404).end();
+
+    const data = Buffer.from(media.data);
+    const baseType = media.mimeType.split(';')[0];
+
+    res.setHeader('Content-Type', media.mimeType);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    // O conteúdo de um id nunca muda, então pode cachear forte.
+    res.setHeader('Cache-Control', 'public, max-age=2592000, immutable');
+    res.setHeader('Accept-Ranges', 'bytes');
+
+    // Só imagem, vídeo e áudio abrem embutidos. O resto vai como download.
+    if (!storage.INLINE_TYPES.has(baseType)) {
+      const safeName = media.name.replace(/["\\\r\n]/g, '_');
+      res.setHeader('Content-Disposition', `attachment; filename="${safeName}"`);
+    }
+
+    const range = req.headers.range;
+    const match = typeof range === 'string' && /^bytes=(\d*)-(\d*)$/.exec(range);
+    if (match && (match[1] || match[2])) {
+      let start = match[1] ? Number(match[1]) : data.length - Number(match[2]);
+      let end = match[1] && match[2] ? Number(match[2]) : data.length - 1;
+      start = Math.max(0, start);
+      end = Math.min(end, data.length - 1);
+
+      if (start > end || start >= data.length) {
+        res.setHeader('Content-Range', `bytes */${data.length}`);
+        return res.status(416).end();
+      }
+
+      res.status(206);
+      res.setHeader('Content-Range', `bytes ${start}-${end}/${data.length}`);
+      res.setHeader('Content-Length', end - start + 1);
+      return res.end(data.subarray(start, end + 1));
+    }
+
+    res.setHeader('Content-Length', data.length);
+    res.end(data);
+  } catch (error) {
+    console.error('Media error:', error);
+    res.status(500).end();
+  }
+});
+
 // Health check endpoint
 app.get('/api/health', async (req, res) => {
   try {

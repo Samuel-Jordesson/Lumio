@@ -392,8 +392,7 @@ router.get('/recent', async (req, res) => {
       filters.push({ media: { contains: '"kind":"video"' } });
     }
 
-    // `mode: 'insensitive'` é necessário no Postgres — sem ele, procurar "ana"
-    // não encontraria "Ana".
+    // No MySQL a comparação já ignora maiúsculas: "ana" encontra "Ana".
     if (typeof q === 'string' && q.trim().length >= 2) {
       const term = q.trim();
       // Buscar "carro" precisa achar quem marcou "#carro", mesmo que a palavra
@@ -402,7 +401,7 @@ router.get('/recent', async (req, res) => {
 
       filters.push({
         OR: [
-          { content: { contains: term, mode: 'insensitive' } },
+          { content: { contains: term } },
           { hashtags: { some: { hashtag: { tag } } } }
         ]
       });

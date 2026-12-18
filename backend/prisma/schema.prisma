@@ -3,7 +3,7 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "mysql"
   url      = env("DATABASE_URL")
 }
 
@@ -13,12 +13,12 @@ model User {
   username                 String                    @unique
   name                     String
   password                 String
-  avatar                   String?
-  coverImage               String?                   // capa do perfil (data URL base64)
+  avatar                   String?                   @db.LongText
+  coverImage               String?                   @db.LongText // capa do perfil (data URL base64)
   theme                    String                    @default("light") // "light" | "dark"
-  bio                      String?
-  website                  String?                   // link do perfil (só http/https)
-  pushSubscription         String?                   // JSON string da subscription
+  bio                      String?                   @db.Text
+  website                  String?                   @db.VarChar(500) // link do perfil (só http/https)
+  pushSubscription         String?                   @db.Text // JSON string da subscription
   xp                       Int                       @default(0)      // pontos de experiência; o nível é calculado a partir daí
   role                     String                    @default("user") // "user" | "admin"
   isBanned                 Boolean                   @default(false)  // bloqueado: não consegue entrar
@@ -38,8 +38,6 @@ model User {
   globalMessages           GlobalMessage[]
   stickers                 Sticker[]
   chatRooms                ChatRoom[]
-  invitesCreated           InviteCode[]              @relation("InviteCreator")
-  inviteUsed               InviteCode?               @relation("InviteRedeemer")
   blocksMade               Block[]                   @relation("Blocker")
   blocksReceived           Block[]                   @relation("Blocked")
 
@@ -65,31 +63,11 @@ model Block {
   @@map("blocks")
 }
 
-// Convite de cadastro. Sem um código válido não é possível criar conta.
-//
-// O vínculo com quem usou é 1-para-1 (`usedById` é único): isso deixa o próprio
-// banco garantir que um código não sirva para duas contas, mesmo que dois
-// cadastros cheguem no mesmo instante.
-model InviteCode {
-  id          String    @id @default(cuid())
-  code        String    @unique
-  note        String?   // para quem o admin gerou, opcional
-  createdById String
-  createdBy   User      @relation("InviteCreator", fields: [createdById], references: [id], onDelete: Cascade)
-  usedById    String?   @unique
-  usedBy      User?     @relation("InviteRedeemer", fields: [usedById], references: [id], onDelete: SetNull)
-  usedAt      DateTime?
-  createdAt   DateTime  @default(now())
-
-  @@index([createdAt(sort: Desc)])
-  @@map("invite_codes")
-}
-
 model Post {
   id        String    @id @default(cuid())
-  content   String
-  images    String?   // legado: array JSON de data URLs Base64
-  media     String?   // array JSON de { url, kind, mimeType, size, name }
+  content   String    @db.Text
+  images    String?   @db.LongText // legado: array JSON de data URLs Base64
+  media     String?   @db.Text // array JSON de { url, kind, mimeType, size, name }
   authorId  String
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -149,7 +127,7 @@ model Like {
 
 model Comment {
   id        String   @id @default(cuid())
-  content   String
+  content   String   @db.Text
   userId    String
   postId    String
   createdAt DateTime @default(now())
@@ -201,9 +179,9 @@ model ConversationParticipant {
 
 model Message {
   id             String       @id @default(cuid())
-  content        String       @default("")
-  image          String?      // legado: data URL Base64
-  media          String?      // JSON de { url, kind, mimeType, size, name }
+  content        String       @default("") @db.Text
+  image          String?      @db.LongText // legado: data URL Base64
+  media          String?      @db.Text // JSON de { url, kind, mimeType, size, name }
   isSticker      Boolean      @default(false)
   // Publicação compartilhada nesta mensagem. SetNull para o card continuar
   // existindo e poder dizer "publicação removida" se o post for apagado.
@@ -246,7 +224,7 @@ model Notification {
 model ChatRoom {
   id          String          @id @default(cuid())
   name        String          @unique
-  description String?
+  description String?         @db.Text
   type        String          @default("text") // "text" | "voice"
   createdById String?
   createdAt   DateTime        @default(now())
@@ -260,9 +238,9 @@ model ChatRoom {
 model GlobalMessage {
   id        String   @id @default(cuid())
   roomId    String
-  content   String   @default("")
-  image     String?  // legado: data URL Base64
-  media     String?  // JSON de { url, kind, mimeType, size, name }
+  content   String   @default("") @db.Text
+  image     String?  @db.LongText // legado: data URL Base64
+  media     String?  @db.Text // JSON de { url, kind, mimeType, size, name }
   isSticker Boolean  @default(false)
   // Publicação compartilhada nesta mensagem, igual ao chat privado.
   sharedPostId String?
@@ -284,11 +262,27 @@ model GlobalMessage {
 // imagem — por isso não há campo extra em Message/GlobalMessage.
 model Sticker {
   id        String   @id @default(cuid())
-  image     String   // data URL base64
+  image     String   @db.Text // URL do arquivo (/media/<id>) ou data URL legada
   userId    String
   createdAt DateTime @default(now())
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt(sort: Desc)])
   @@map("stickers")
+}
+
+// Arquivos enviados (imagens, vídeos, áudios, figurinhas e anexos).
+//
+// O conteúdo fica guardado no próprio banco, em bytes. O endereço público do
+// arquivo é /media/<id>: o servidor lê os bytes daqui e devolve com o tipo
+// certo, e o navegador mostra a imagem ou o vídeo normalmente.
+model Media {
+  id        String   @id @default(cuid())
+  mimeType  String
+  size      Int
+  name      String   @db.VarChar(255)
+  data      Bytes    @db.LongBlob
+  createdAt DateTime @default(now())
+
+  @@map("media")
 }

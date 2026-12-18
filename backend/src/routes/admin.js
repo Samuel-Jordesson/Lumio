@@ -33,9 +33,9 @@ router.get('/users', async (req, res) => {
     if (search) {
       filters.push({
         OR: [
-          { name: { contains: search, mode: 'insensitive' } },
-          { username: { contains: search, mode: 'insensitive' } },
-          { email: { contains: search, mode: 'insensitive' } }
+          { name: { contains: search } },
+          { username: { contains: search } },
+          { email: { contains: search } }
         ]
       });
     }
@@ -46,7 +46,7 @@ router.get('/users', async (req, res) => {
     // `not: { equals }`, e a consulta inteira falha se for montada assim.
     const root = rootEmail();
     if (root) {
-      filters.push({ NOT: { email: { equals: root, mode: 'insensitive' } } });
+      filters.push({ NOT: { email: { equals: root } } });
     }
 
     const where = filters.length > 0 ? { AND: filters } : {};

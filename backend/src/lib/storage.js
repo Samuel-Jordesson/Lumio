@@ -2,16 +2,13 @@ const fs = require('fs/promises');
 const path = require('path');
 const crypto = require('crypto');
 
-// Storage de anexos em disco.
+// Storage de anexos no banco de dados (tabela `media`).
 //
-// Substitui o Base64-no-Postgres usado até aqui. A diferença importante não é
-// só o tamanho do banco: servido por arquivo, o navegador consegue fazer
-// requisições parciais (Range), que é o que permite dar play num vídeo sem
-// baixá-lo inteiro e arrastar a barra de progresso. Com Base64 embutido no JSON
-// isso é impossível — o vídeo inteiro teria que chegar antes do primeiro frame.
+// Os arquivos chegam primeiro num arquivo temporário (multer) e depois são
+// guardados em bytes no banco. /uploads só continua para arquivos antigos.
 //
-// Trocar por S3/R2/Cloudinary depois é reescrever só `save` e `remove`: o
-// resto do código lida apenas com a URL devolvida.
+// O servidor devolve cada arquivo em /media/<id> e aceita pedidos parciais
+// (Range), para vídeos tocarem e avançarem sem baixar tudo antes.
 
 const UPLOAD_ROOT = path.join(__dirname, '../../uploads');
 const PUBLIC_PREFIX = '/uploads';
@@ -75,42 +72,60 @@ async function destinationDir() {
 // e colisões).
 const generateName = (file) => `${crypto.randomUUID()}${extensionFor(file)}`;
 
+const prisma = require('./prisma');
+
+// Endereço público dos arquivos guardados no banco: /media/<id>.
+const MEDIA_PREFIX = '/media';
+
 /**
- * Monta os metadados do arquivo já gravado.
+ * Guarda o arquivo enviado dentro do banco de dados (tabela `media`).
  *
- * O multer escreve o arquivo em disco enquanto ele chega (`diskStorage`), então
- * aqui não há nada para gravar — só descrever. É isso que torna possível aceitar
- * arquivos grandes: em nenhum momento o conteúdo inteiro fica na memória.
- *
- * O caminho com `file.buffer` continua para quem ainda envia em memória.
+ * O multer grava o arquivo num lugar temporário enquanto ele chega. Aqui os
+ * bytes são lidos, salvos no banco e o arquivo temporário é apagado. Quem
+ * chama recebe só a URL (/media/<id>), que o servidor sabe devolver.
  */
 async function save(file) {
-  if (file.path) {
-    // `file.folder` é posto pelo diskStorage do middleware de upload.
+  const data = file.path ? await fs.readFile(file.path) : file.buffer;
+
+  try {
+    const media = await prisma.media.create({
+      data: {
+        mimeType: file.mimetype,
+        size: data.length,
+        name: (file.originalname || 'arquivo').slice(0, 255),
+        data
+      },
+      select: { id: true }
+    });
+
     return {
-      url: `${PUBLIC_PREFIX}/${file.folder}/${file.filename}`,
+      url: `${MEDIA_PREFIX}/${media.id}`,
       kind: kindFor(file.mimetype),
       mimeType: file.mimetype,
-      size: file.size,
-      name: file.originalname || file.filename
+      size: data.length,
+      name: file.originalname || media.id
     };
+  } finally {
+    if (file.path) {
+      await fs.unlink(file.path).catch(() => {});
+    }
   }
-
-  const { folder, dir } = await destinationDir();
-  const name = generateName(file);
-  await fs.writeFile(path.join(dir, name), file.buffer);
-
-  return {
-    url: `${PUBLIC_PREFIX}/${folder}/${name}`,
-    kind: kindFor(file.mimetype),
-    mimeType: file.mimetype,
-    size: file.size,
-    name: file.originalname || name
-  };
 }
 
 async function remove(url) {
-  if (typeof url !== 'string' || !url.startsWith(`${PUBLIC_PREFIX}/`)) return;
+  if (typeof url !== 'string') return;
+
+  // Arquivo guardado no banco.
+  if (url.startsWith(`${MEDIA_PREFIX}/`)) {
+    const id = url.slice(MEDIA_PREFIX.length + 1);
+    await prisma.media.deleteMany({ where: { id } }).catch((error) => {
+      console.error('[storage] Falha ao apagar', url, error.message);
+    });
+    return;
+  }
+
+  // Arquivo antigo, ainda em disco.
+  if (!url.startsWith(`${PUBLIC_PREFIX}/`)) return;
 
   const relative = url.slice(PUBLIC_PREFIX.length + 1);
   const target = path.join(UPLOAD_ROOT, relative);
@@ -135,5 +150,6 @@ module.exports = {
   generateName,
   INLINE_TYPES,
   UPLOAD_ROOT,
-  PUBLIC_PREFIX
+  PUBLIC_PREFIX,
+  MEDIA_PREFIX
 };
